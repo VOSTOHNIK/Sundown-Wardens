@@ -1,6 +1,18 @@
-# Sundown Wardens — Prototype 1.3
+# Sundown Wardens — Prototype 1.4
 
 Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
+
+## New in 1.4 — Tactical Army, Enemy Support & Battle Relics
+- Added Crossbow units: longer range and bonus damage against armored raiders, brutes and siege titans.
+- Added Guardian units: a high-health frontline recruit with strong staying power.
+- Increased the garrison cap from 24 to 32 troops.
+- Soldiers can now be selected by clicking them. Hold Shift while clicking additional soldiers to form a group.
+- Right-click the battlefield to issue move or attack-move orders. Group members receive simple formation offsets and automatically engage enemies in weapon range.
+- Added five global tower target priorities: Closest, Strongest, Weakest, Fastest and Siege threats.
+- Added Banner enemies from wave 3. Banners support nearby monsters by gradually regenerating their health, making them valuable targets.
+- Added a battle-relic choice after clearing a wave: Ember Runes (+15% tower damage), Warden Oath (+20% army damage), or Supply Charter (+10% gold income). Claim a reward before starting the next wave.
+- Wave progress, tower priority and collected relic bonuses are now stored in save files; older saves use safe defaults.
+- These are prototype implementations: army pathfinding is currently direct movement rather than obstacle-aware navigation, and the battle reward pool currently contains three relics.
 
 ## New in 1.3 — Strategy HUD & Context Menus
 - Replaced the large always-visible construction button grid with a categorized construction dropdown: Defenses & Towers, Economy & Industry, Military, and Traps & Obstacles.
@@ -64,7 +76,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 
 ## Validation
 - The GitHub project structure has been repaired on the `development` branch: the configured main scene and its script now exist at the paths referenced by `project.godot` and `main.tscn`.
-- Prototype 0.7, 0.8, 1.0 and 1.1 were confirmed running by the user in Godot 4.8. Prototype 1.2 adds kingdom economy and recruitable troops. Prototype 1.3 redesigns the HUD and requires a fresh runtime check. Troops currently act as a stationary automatic garrison; player-issued movement orders, soldier casualties, unit upgrades and active field formations are future work.
+- Prototype 0.7, 0.8, 1.0 and 1.1 were confirmed running by the user in Godot 4.8. Prototype 1.2 added kingdom economy and recruitable troops. Prototype 1.3 redesigned the HUD. Prototype 1.4 adds tactical orders, new unit/enemy roles and battle relics and requires a fresh runtime check in Godot 4.8. Army movement currently uses direct movement and does not yet path around walls or buildings.
 
 ## Controls
-WASD/arrows move camera; mouse wheel zoom; click build button then ground to place; click structure to select; Upgrade selected; Sell selected; Esc pause/cancel. Speed x1–x5 controls simulation.
+WASD/arrows move camera; mouse wheel zoom; click build button then ground to place; click structure or soldier to select; Shift-click soldiers to group; right-click ground to issue army orders; Upgrade selected; Sell selected; Esc pause/cancel. Speed x1–x5 controls simulation.
