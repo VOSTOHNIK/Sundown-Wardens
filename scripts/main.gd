@@ -86,6 +86,11 @@ var wall_health_bar: ProgressBar
 var gate_health_bar: ProgressBar
 var keep_health_bar: ProgressBar
 var wave_spawn_index := 0
+var battle_kills := 0
+var kill_streak := 0
+var best_kill_streak := 0
+var kill_streak_timer := 0.0
+var last_wave_reward := 0
 var game_started := false
 var pause_menu_open := false
 var hud_layer: CanvasLayer
@@ -2788,10 +2793,30 @@ func _spawn_debris_burst(world_position: Vector3, tint: Color, amount: int = 7) 
 
 
 
+func _register_enemy_kill(enemy_type: String, was_elite: bool, enemy_node: Node3D) -> void:
+	battle_kills += 1
+	kill_streak += 1
+	best_kill_streak = maxi(best_kill_streak, kill_streak)
+	kill_streak_timer = 7.0
+	if kill_streak > 0 and kill_streak % 5 == 0:
+		var gold_bonus := 2 + int(kill_streak / 5)
+		var iron_bonus := 1 if enemy_type in ["armored", "brute", "siege_titan"] else 0
+		resources.gold += gold_bonus
+		resources.iron += iron_bonus
+		status_label.text = "BATTLE STREAK ×%d! Salvage: +%d gold, +%d iron." % [kill_streak, gold_bonus, iron_bonus]
+		if is_instance_valid(enemy_node):
+			_spawn_impact_effect(enemy_node.global_position + Vector3(0, 1.1, 0), Color(0.95, 0.72, 0.28), 0.85)
+	if was_elite:
+		resources.food += 2
+		resources.wood += 4
+		status_label.text = "Elite bounty recovered: +%d gold, +2 iron, +4 wood, +2 food." % (8 + wave_number)
+
+
 func _remove_enemy(index: int) -> void:
 	var node: Node3D = enemies[index].node
 	var enemy_type := str(enemies[index].get("type", "raider"))
 	var was_elite := bool(enemies[index].get("elite", false))
+	_register_enemy_kill(enemy_type, was_elite, node)
 	if is_instance_valid(node) and node.is_inside_tree():
 		var death_tint := Color(0.48, 0.63, 0.32)
 		if enemy_type in ["brute", "siege_titan"]:
@@ -2812,13 +2837,22 @@ func _remove_enemy(index: int) -> void:
 	if enemies.is_empty() and wave_spawn_left <= 0 and wave_active:
 		wave_active = false
 		var reward := 15 + wave_number * 5
+		var milestone_text := ""
+		if wave_number % 5 == 0:
+			var cache_gold := 15 + wave_number * 2
+			var cache_iron := 5 + int(wave_number / 5)
+			resources.gold += cache_gold
+			resources.iron += cache_iron
+			resources.food += 8
+			last_wave_reward = wave_number
+			milestone_text = " Supply cache: +%d gold, +%d iron, +8 food." % [cache_gold, cache_iron]
 		resources.gold += reward
 		resources.wood += 8 + wave_number * 2
 		reward_pending = true
 		if reward_option != null:
 			reward_option.visible = true
 			reward_button.visible = true
-		status_label.text = "Wave %d defeated! Choose one battle relic. Reward: %d gold." % [wave_number, reward]
+		status_label.text = "Wave %d defeated! Choose one battle relic. Reward: %d gold.%s" % [wave_number, reward, milestone_text]
 		_record_objective_progress("wave_clear")
 	_update_ui()
 
@@ -3115,7 +3149,11 @@ func _process(delta: float) -> void:
 		_update_camera()
 	if placing_type != "":
 		_update_ghost()
-	var game_delta := delta * game_speed
+	if kill_streak_timer > 0.0:
+		kill_streak_timer = maxf(0.0, kill_streak_timer - delta)
+		if kill_streak_timer <= 0.0:
+			kill_streak = 0
+		var game_delta := delta * game_speed
 	var climate_result: Dictionary = world_climate.advance(game_delta)
 	_update_climate_visuals(delta)
 	var council_snapshot := {"food":int(resources.food), "iron":int(resources.iron), "wave":wave_number, "population":population, "housing":_get_housing_capacity(), "pending_event":pending_settlement_event}
@@ -4180,7 +4218,7 @@ func _update_ui() -> void:
 	for resource_index in range(min(resource_value_labels.size(), resource_keys.size())):
 		resource_value_labels[resource_index].text = str(resources[resource_keys[resource_index]])
 	if threat_summary_label != null:
-		threat_summary_label.text = "WAVE  %02d\n%s\n%s %s" % [wave_number, "UNDER ATTACK" if not enemies.is_empty() else "FRONT QUIET", world_climate.get_season_icon(), world_climate.get_weather_title()]
+		threat_summary_label.text = "WAVE  %02d  •  KILLS %d\n%s\n%s %s" % [wave_number, battle_kills, "UNDER ATTACK" if not enemies.is_empty() else "FRONT QUIET", world_climate.get_season_icon(), world_climate.get_weather_title()]
 	if threat_wall_label != null:
 		var wall_current := 0.0
 		var wall_capacity := 0.0
@@ -4219,7 +4257,7 @@ func _update_ui() -> void:
 				elite_count += 1
 		army_label.text = "⚔ %d/32   ★ %d veterans (%d elite)   🍖 %d/5s" % [soldiers.size(), veteran_count, elite_count, int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
-		combat_label.text = "WAVE %02d   •   %s   •   DAY %d" % [wave_number, "UNDER ATTACK" if wave_active or not enemies.is_empty() else "FRONT QUIET", world_climate.day]
+		combat_label.text = "WAVE %02d   •   %s   •   DAY %d\nKILLS %d   •   STREAK ×%d   •   BEST ×%d" % [wave_number, "UNDER ATTACK" if wave_active or not enemies.is_empty() else "FRONT QUIET", world_climate.day, battle_kills, kill_streak, best_kill_streak]
 	_update_council_panel()
 	if gate_health_label != null:
 		gate_health_label.text = "Main gate: %d / %d HP" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
