@@ -1120,7 +1120,7 @@ func _update_council_panel() -> void:
 	if settlement_council == null or world_climate == null:
 		return
 	if climate_status_label != null:
-		climate_status_label.text = "%s  %s\n%s\n%s\n%s" % [world_climate.get_season_icon(), world_climate.get_status_text(), world_climate.get_weather_icon() + " " + world_climate.get_weather_description(), world_climate.get_season_strategy(), world_climate.get_warning()]
+		climate_status_label.text = "%s  %s\n%s\n%s\n%s\nForecast: %s" % [world_climate.get_season_icon(), world_climate.get_status_text(), world_climate.get_weather_icon() + " " + world_climate.get_weather_description(), world_climate.get_season_strategy(), world_climate.get_warning(), world_climate.get_forecast_text()]
 	if council_status_label != null:
 		council_status_label.text = settlement_council.get_council_report()
 	if council_policy_option != null and council_policy_option.selected >= 0:
@@ -1165,6 +1165,15 @@ func _format_council_cost(choice: Dictionary) -> String:
 		parts.append("-%d %s" % [int(costs[resource_id]), str(resource_id).capitalize()])
 	for resource_id in gains.keys():
 		parts.append("+%d %s" % [int(gains[resource_id]), str(resource_id).capitalize()])
+	var morale_change := int(choice.get("morale", 0))
+	var order_change := int(choice.get("stability", 0))
+	var resident_change := int(choice.get("population", 0))
+	if morale_change != 0:
+		parts.append("Morale %+d" % morale_change)
+	if order_change != 0:
+		parts.append("Order %+d" % order_change)
+	if resident_change != 0:
+		parts.append("Residents %+d" % resident_change)
 	if parts.is_empty():
 		parts.append("No resource cost")
 	return "  ".join(parts)
