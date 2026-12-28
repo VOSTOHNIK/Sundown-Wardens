@@ -880,36 +880,170 @@ func _add_soldier(unit_type: String) -> void:
 	var index := soldiers.size()
 	var soldier := Node3D.new()
 	soldier.name = str(stats.title) + "_" + str(index + 1)
+
+	# Layered materials give each troop a readable, armored silhouette.
 	var armor := StandardMaterial3D.new()
-	armor.albedo_color = Color(0.42, 0.48, 0.55) if unit_type == "knight" else (Color(0.34, 0.39, 0.30) if unit_type == "spearman" else Color(0.40, 0.30, 0.22))
-	var body := MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.22 if unit_type != "knight" else 0.28
-	body_mesh.height = 1.15 if unit_type != "knight" else 1.4
-	body.mesh = body_mesh
-	body.position.y = 0.72
-	body.material_override = armor
-	soldier.add_child(body)
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.2
-	head.mesh = head_mesh
-	head.position.y = 1.48
-	head.material_override = _make_unshaded(Color(0.65, 0.48, 0.34))
-	soldier.add_child(head)
-	var weapon := MeshInstance3D.new()
-	var weapon_mesh := BoxMesh.new()
-	weapon_mesh.size = Vector3(0.08, 0.85, 0.08) if unit_type != "archer" else Vector3(0.10, 0.65, 0.10)
-	weapon.mesh = weapon_mesh
-	weapon.position = Vector3(0.34, 0.9, 0.0)
-	weapon.material_override = _make_unshaded(Color(0.72, 0.68, 0.55))
-	soldier.add_child(weapon)
+	armor.albedo_color = Color(0.48, 0.53, 0.60) if unit_type in ["knight", "guardian", "crossbow"] else Color(0.31, 0.39, 0.34)
+	armor.metallic = 0.48
+	armor.roughness = 0.42
+	var dark_armor := StandardMaterial3D.new()
+	dark_armor.albedo_color = Color(0.13, 0.17, 0.19)
+	dark_armor.metallic = 0.35
+	var leather := StandardMaterial3D.new()
+	leather.albedo_color = Color(0.25, 0.12, 0.065)
+	leather.roughness = 0.9
+	var gold_trim := StandardMaterial3D.new()
+	gold_trim.albedo_color = Color(0.72, 0.49, 0.16)
+	gold_trim.metallic = 0.62
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.68, 0.48, 0.33)
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color(0.78, 0.82, 0.83)
+	steel.metallic = 0.82
+	steel.roughness = 0.24
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.39, 0.12, 0.10) if unit_type != "archer" else Color(0.23, 0.34, 0.19)
+
+	var torso := _soldier_piece(soldier, CapsuleMesh.new(), Vector3(0, 0.91, 0), armor)
+	(torso.mesh as CapsuleMesh).radius = 0.27 if unit_type in ["knight", "guardian"] else 0.22
+	(torso.mesh as CapsuleMesh).height = 0.9
+	var chest := _soldier_piece(soldier, BoxMesh.new(), Vector3(0, 1.02, 0.015), dark_armor)
+	(chest.mesh as BoxMesh).size = Vector3(0.48, 0.48, 0.30)
+	var chest_plate := _soldier_piece(soldier, BoxMesh.new(), Vector3(0, 1.04, 0.18), armor)
+	(chest_plate.mesh as BoxMesh).size = Vector3(0.34, 0.37, 0.055)
+	var crest := _soldier_piece(soldier, SphereMesh.new(), Vector3(0, 0.83, 0.19), gold_trim)
+	(crest.mesh as SphereMesh).radius = 0.075
+	(crest.mesh as SphereMesh).height = 0.12
+
+	# Helmet, brow and cheek guards.
+	var head := _soldier_piece(soldier, SphereMesh.new(), Vector3(0, 1.58, 0), skin)
+	(head.mesh as SphereMesh).radius = 0.18
+	(head.mesh as SphereMesh).height = 0.34
+	var helmet := _soldier_piece(soldier, SphereMesh.new(), Vector3(0, 1.70, 0), armor)
+	(helmet.mesh as SphereMesh).radius = 0.205
+	(helmet.mesh as SphereMesh).height = 0.28
+	var visor := _soldier_piece(soldier, BoxMesh.new(), Vector3(0, 1.59, 0.17), dark_armor)
+	(visor.mesh as BoxMesh).size = Vector3(0.28, 0.075, 0.055)
+	for side in [-1.0, 1.0]:
+		var cheek := _soldier_piece(soldier, BoxMesh.new(), Vector3(side * 0.145, 1.52, 0.10), armor)
+		(cheek.mesh as BoxMesh).size = Vector3(0.09, 0.20, 0.12)
+	var plume := _soldier_piece(soldier, CapsuleMesh.new(), Vector3(0, 1.91, -0.025), cloth)
+	(plume.mesh as CapsuleMesh).radius = 0.045
+	(plume.mesh as CapsuleMesh).height = 0.28
+	plume.rotation.z = -0.35
+
+	# Waist belt, skirt panels and articulated legs.
+	var belt := _soldier_piece(soldier, CylinderMesh.new(), Vector3(0, 0.63, 0), leather)
+	(belt.mesh as CylinderMesh).top_radius = 0.24
+	(belt.mesh as CylinderMesh).bottom_radius = 0.25
+	(belt.mesh as CylinderMesh).height = 0.13
+	for side in [-1.0, 1.0]:
+		var tasset := _soldier_piece(soldier, BoxMesh.new(), Vector3(side * 0.13, 0.48, 0.10), cloth)
+		(tasset.mesh as BoxMesh).size = Vector3(0.19, 0.30, 0.09)
+	var leg_pivots: Array[Node3D] = []
+	for side in [-1.0, 1.0]:
+		var leg_pivot := Node3D.new()
+		leg_pivot.position = Vector3(side * 0.13, 0.48, 0)
+		soldier.add_child(leg_pivot)
+		var leg := _soldier_piece(leg_pivot, CapsuleMesh.new(), Vector3(0, -0.22, 0), dark_armor)
+		(leg.mesh as CapsuleMesh).radius = 0.105
+		(leg.mesh as CapsuleMesh).height = 0.48
+		var greave := _soldier_piece(leg_pivot, BoxMesh.new(), Vector3(0, -0.22, 0.10), armor)
+		(greave.mesh as BoxMesh).size = Vector3(0.16, 0.27, 0.08)
+		var boot := _soldier_piece(leg_pivot, BoxMesh.new(), Vector3(0, -0.43, 0.07), leather)
+		(boot.mesh as BoxMesh).size = Vector3(0.19, 0.12, 0.30)
+		leg_pivots.append(leg_pivot)
+
+	# Shoulder plates and arm pivots swing during movement and attacks.
+	var arm_pivots: Array[Node3D] = []
+	for side in [-1.0, 1.0]:
+		var arm_pivot := Node3D.new()
+		arm_pivot.position = Vector3(side * 0.29, 1.22, 0)
+		soldier.add_child(arm_pivot)
+		var shoulder := _soldier_piece(arm_pivot, SphereMesh.new(), Vector3(0, 0, 0), armor)
+		(shoulder.mesh as SphereMesh).radius = 0.16
+		(shoulder.mesh as SphereMesh).height = 0.22
+		var upper_arm := _soldier_piece(arm_pivot, CapsuleMesh.new(), Vector3(0, -0.20, 0), dark_armor)
+		(upper_arm.mesh as CapsuleMesh).radius = 0.085
+		(upper_arm.mesh as CapsuleMesh).height = 0.38
+		var bracer := _soldier_piece(arm_pivot, BoxMesh.new(), Vector3(0, -0.30, 0.07), armor)
+		(bracer.mesh as BoxMesh).size = Vector3(0.15, 0.20, 0.13)
+		arm_pivots.append(arm_pivot)
+
+	# Unit-specific weapons and shields.
+	var weapon_pivot := Node3D.new()
+	weapon_pivot.position = Vector3(0.36, 1.02, 0.08)
+	soldier.add_child(weapon_pivot)
+	if unit_type in ["archer", "crossbow"]:
+		var bow := _soldier_piece(weapon_pivot, TorusMesh.new(), Vector3(0, -0.10, 0), leather)
+		(bow.mesh as TorusMesh).inner_radius = 0.035
+		(bow.mesh as TorusMesh).outer_radius = 0.075
+		bow.rotation.x = PI * 0.5
+		var grip := _soldier_piece(weapon_pivot, CylinderMesh.new(), Vector3(0, -0.10, 0.02), gold_trim)
+		(grip.mesh as CylinderMesh).top_radius = 0.025
+		(grip.mesh as CylinderMesh).bottom_radius = 0.025
+		(grip.mesh as CylinderMesh).height = 0.32
+	else:
+		var handle := _soldier_piece(weapon_pivot, CylinderMesh.new(), Vector3(0, -0.20, 0), leather)
+		(handle.mesh as CylinderMesh).top_radius = 0.035
+		(handle.mesh as CylinderMesh).bottom_radius = 0.035
+		(handle.mesh as CylinderMesh).height = 0.48
+		var blade := _soldier_piece(weapon_pivot, BoxMesh.new(), Vector3(0, 0.18, 0), steel)
+		(blade.mesh as BoxMesh).size = Vector3(0.09, 0.48, 0.035)
+		var crossguard := _soldier_piece(weapon_pivot, BoxMesh.new(), Vector3(0, -0.015, 0), gold_trim)
+		(crossguard.mesh as BoxMesh).size = Vector3(0.27, 0.055, 0.07)
+	if unit_type in ["swordsman", "knight", "guardian"]:
+		var shield := _soldier_piece(soldier, BoxMesh.new(), Vector3(-0.43, 0.91, 0.10), cloth)
+		(shield.mesh as BoxMesh).size = Vector3(0.13, 0.58, 0.42)
+		var shield_boss := _soldier_piece(soldier, SphereMesh.new(), Vector3(-0.51, 0.91, 0.13), gold_trim)
+		(shield_boss.mesh as SphereMesh).radius = 0.075
+		(shield_boss.mesh as SphereMesh).height = 0.10
+	if unit_type == "spearman":
+		var spear := _soldier_piece(soldier, CylinderMesh.new(), Vector3(0.43, 1.40, 0.10), leather)
+		(spear.mesh as CylinderMesh).top_radius = 0.025
+		(spear.mesh as CylinderMesh).bottom_radius = 0.025
+		(spear.mesh as CylinderMesh).height = 1.45
+		var spear_tip := _soldier_piece(soldier, PrismMesh.new(), Vector3(0.43, 2.15, 0.10), steel)
+		(spear_tip.mesh as PrismMesh).size = Vector3(0.13, 0.28, 0.13)
+
 	var slot := index % 8
 	var row := int(index / 8)
 	soldier.position = Vector3(-17.0 + float(row) * 1.0, 0.0, -7.0 + float(slot) * 1.8)
 	add_child(soldier)
-	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp), "order": "guard"})
+	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp), "order": "guard", "arms": arm_pivots, "legs": leg_pivots, "weapon_pivot": weapon_pivot, "phase": randf() * TAU, "moving": false, "attack_flash": 0.0})
 	soldier_cooldowns[index] = randf_range(0.0, 0.4)
+
+func _soldier_piece(parent: Node3D, mesh: Mesh, piece_position: Vector3, material: Material) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.mesh = mesh
+	piece.position = piece_position
+	piece.material_override = material
+	parent.add_child(piece)
+	return piece
+
+func _animate_soldiers() -> void:
+	for soldier_data in soldiers:
+		var arms: Array = soldier_data.get("arms", [])
+		var legs: Array = soldier_data.get("legs", [])
+		if arms.size() < 2 or legs.size() < 2:
+			continue
+		var phase := enemy_animation_time * (7.5 if bool(soldier_data.get("moving", false)) else 2.0) + float(soldier_data.get("phase", 0.0))
+		var stride := 0.62 if bool(soldier_data.get("moving", false)) else 0.045
+		var swing := sin(phase) * stride
+		var attack := float(soldier_data.get("attack_flash", 0.0))
+		var left_arm: Node3D = arms[0]
+		var right_arm: Node3D = arms[1]
+		var left_leg: Node3D = legs[0]
+		var right_leg: Node3D = legs[1]
+		left_arm.rotation.x = swing * 0.8
+		right_arm.rotation.x = -swing * 0.8 - attack * 0.9
+		left_leg.rotation.x = -swing
+		right_leg.rotation.x = swing
+		var weapon_pivot: Node3D = soldier_data.get("weapon_pivot")
+		if is_instance_valid(weapon_pivot):
+			weapon_pivot.rotation.x = -attack * 0.9
+			weapon_pivot.rotation.z = sin(phase * 0.5) * 0.035
+
 
 func _clear_soldiers() -> void:
 	selected_soldiers.clear()
@@ -940,6 +1074,8 @@ func _update_soldiers(delta: float) -> void:
 				best_distance = distance
 				target_index = enemy_index
 		if target_index >= 0:
+			soldier_data.moving = false
+			soldier_data.attack_flash = 1.0
 			var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
 			if cooldown <= 0.0:
 				var target_data: Dictionary = enemies[target_index]
@@ -954,12 +1090,15 @@ func _update_soldiers(delta: float) -> void:
 			else:
 				soldier_cooldowns[i] = cooldown
 			continue
+		soldier_data.attack_flash = maxf(0.0, float(soldier_data.get("attack_flash", 0.0)) - delta * 5.0)
 		if soldier_data.has("order_position"):
 			var destination: Vector3 = soldier_data.order_position + soldier_data.get("formation_offset", Vector3.ZERO)
 			var offset := destination - soldier_node.position
 			if offset.length() > 0.35:
+				soldier_data.moving = true
 				soldier_node.position += offset.normalized() * 3.4 * delta
 			else:
+				soldier_data.moving = false
 				soldier_node.position = destination
 				if str(soldier_data.get("order", "")) == "move":
 					soldier_data.erase("order_position")
@@ -1551,6 +1690,7 @@ func _process(delta: float) -> void:
 		return
 	enemy_animation_time += delta
 	_animate_enemies()
+	_animate_soldiers()
 	_animate_towers()
 	var direction := Vector3.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): direction.z -= 1.0
