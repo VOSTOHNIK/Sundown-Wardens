@@ -398,6 +398,8 @@ func get_climate_report() -> Dictionary:
 	}
 
 func reset() -> void:
+	rng.randomize()
+	climate_seed = int(rng.seed)
 	day = 1
 	season_index = 0
 	day_progress = 0.0
@@ -423,6 +425,7 @@ func reset() -> void:
 func save_state() -> Dictionary:
 	return {
 		"climate_seed":climate_seed,
+		"rng_state":rng.state,
 		"day":day,
 		"season_index":season_index,
 		"day_progress":day_progress,
@@ -448,6 +451,7 @@ func load_state(data: Dictionary) -> void:
 	if climate_seed == 0:
 		climate_seed = 10001
 	rng.seed = climate_seed
+	rng.state = int(data.get("rng_state", rng.state))
 	day = maxi(1, int(data.get("day", 1)))
 	season_index = posmod(int(data.get("season_index", int(floor(float(day - 1) / float(SEASON_LENGTH))))), SEASONS.size())
 	day_progress = clampf(float(data.get("day_progress", 0.0)), 0.0, DAY_LENGTH)
