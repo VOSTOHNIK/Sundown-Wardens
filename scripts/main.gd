@@ -21,6 +21,7 @@ const BUILDINGS := {
 	"farm": {"title": "Farm", "wood": 28, "stone": 8, "gold": 0, "kind": "food"},
 	"iron_mine": {"title": "Iron Mine", "wood": 35, "stone": 25, "gold": 8, "kind": "iron"},
 	"market": {"title": "Market", "wood": 45, "stone": 20, "gold": 10, "kind": "gold"},
+	"cottage": {"title": "Cottage", "wood": 24, "stone": 12, "gold": 0, "kind": "housing"},
 	"barracks": {"title": "Barracks", "wood": 55, "stone": 45, "gold": 20, "kind": "military"},
 	"wall": {"title": "Outer Barricade", "wood": 18, "stone": 20, "gold": 0, "kind": "obstacle"},
 	"spike_trap": {"title": "Spike Trap", "wood": 25, "stone": 10, "gold": 5, "kind": "trap"},
@@ -108,6 +109,12 @@ var relic_tower_damage := 1.0
 var relic_army_damage := 1.0
 var relic_income_bonus := 1.0
 var relic_names: Array[String] = []
+var population := 8
+var employed_workers := 0
+var available_jobs := 0
+var population_growth_timer := 0.0
+var starvation_cycles := 0
+var population_label: Label
 const CAMPAIGN_OBJECTIVES := [
 	{"event": "economy_build", "title": "Establish the Supply Line", "description": "Construct 2 economic buildings.", "target": 2, "wood": 25, "stone": 15, "gold": 5},
 	{"event": "recruit", "title": "Raise the Garrison", "description": "Recruit 3 soldiers at the barracks.", "target": 3, "wood": 15, "food": 25, "gold": 12},
@@ -458,6 +465,10 @@ func _create_ui() -> void:
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	build_hint.add_theme_font_size_override("font_size", 12)
 	column.add_child(build_hint)
+	population_label = Label.new()
+	population_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	population_label.add_theme_font_size_override("font_size", 12)
+	column.add_child(population_label)
 	objective_label = Label.new()
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.add_theme_font_size_override("font_size", 12)
@@ -635,7 +646,7 @@ func _on_build_category_selected(index: int) -> void:
 	build_option.clear()
 	var categories := [
 		[["watchtower", "Watchtower"], ["archer_tower", "Archer Tower"], ["ballista_tower", "Ballista"], ["wall", "Outer Barricade"]],
-		[["lumber_camp", "Lumber Camp"], ["quarry", "Quarry"], ["farm", "Farm"], ["iron_mine", "Iron Mine"], ["market", "Market"]],
+		[["lumber_camp", "Lumber Camp"], ["quarry", "Quarry"], ["farm", "Farm"], ["iron_mine", "Iron Mine"], ["market", "Market"], ["cottage", "Cottage"]],
 		[["barracks", "Barracks"]],
 		[["spike_trap", "Spike Trap"], ["tar_pit", "Tar Pit"]]
 	]
@@ -847,6 +858,11 @@ func _menu_new_game() -> void:
 	breach_target_y = GATE_GRID_Y
 	_generate_random_route()
 	resources = {"wood": 120, "stone": 90, "gold": 35, "food": 45, "iron": 0}
+	population = 8
+	employed_workers = 0
+	available_jobs = 0
+	population_growth_timer = 0.0
+	starvation_cycles = 0
 	core_health = 100
 	wave_number = 0
 	wave_active = false
@@ -1904,6 +1920,10 @@ func _process(delta: float) -> void:
 	_update_projectiles(game_delta)
 	_update_soldiers(game_delta)
 	elapsed += game_delta
+	population_growth_timer += game_delta
+	if population_growth_timer >= 30.0:
+		population_growth_timer -= 30.0
+		_try_population_growth()
 	if elapsed >= 5.0:
 		elapsed = 0.0
 		_produce_resources()
@@ -2016,7 +2036,7 @@ func _place_building() -> void:
 	placed_cells[cell] = buildings.size() - 1
 	selected_index = buildings.size() - 1
 	status_label.text = "%s constructed." % BUILDINGS[placing_type].title
-	if str(BUILDINGS[placing_type].kind) in ["wood", "stone", "food", "iron", "gold"]:
+	if str(BUILDINGS[placing_type].kind) in ["wood", "stone", "food", "iron", "gold", "housing"]:
 		_record_objective_progress("economy_build")
 	_update_ui()
 
@@ -2063,6 +2083,11 @@ func _make_building_visual(kind: String, level: int) -> Node3D:
 			(body_mesh as BoxMesh).size = Vector3(1.25, 1.15, 1.1)
 			body_height = 0.7
 			body_mat.albedo_color = Color(0.30, 0.34, 0.37)
+		"cottage":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.45, 1.15, 1.35)
+			body_height = 0.75
+			body_mat.albedo_color = Color(0.48, 0.34, 0.23)
 		"market":
 			body_mesh = BoxMesh.new()
 			(body_mesh as BoxMesh).size = Vector3(1.5, 1.1, 1.3)
@@ -2191,6 +2216,17 @@ func _add_building_details(root: Node3D, kind: String, level: int) -> void:
 					stalk.bottom_radius = 0.045
 					stalk.height = 0.45
 					_building_detail(root, stalk, Vector3(-0.50 + float(crop) * 0.32, 0.48, -0.48 + float(row) * 0.42), crop_mat)
+		"cottage":
+			var roof := PrismMesh.new()
+			roof.size = Vector3(1.62, 0.72, 1.52)
+			_building_detail(root, roof, Vector3(0, 1.55, 0), timber)
+			var door := BoxMesh.new()
+			door.size = Vector3(0.30, 0.62, 0.08)
+			_building_detail(root, door, Vector3(0, 0.47, 0.70), timber)
+			for side in [-1.0, 1.0]:
+				var window_mesh := BoxMesh.new()
+				window_mesh.size = Vector3(0.28, 0.26, 0.06)
+				_building_detail(root, window_mesh, Vector3(side * 0.48, 0.92, 0.69), metal)
 		"market":
 			for side in [-1.0, 1.0]:
 				var post_mesh := CylinderMesh.new()
@@ -2368,27 +2404,78 @@ func _upgrade_selected() -> void:
 	_update_ui()
 
 func _produce_resources() -> void:
-	var wood_rate := 0
-	var stone_rate := 0
-	var food_rate := 0
-	var iron_rate := 0
-	var gold_rate := 0
+	var wood_rate := 0.0
+	var stone_rate := 0.0
+	var food_rate := 0.0
+	var iron_rate := 0.0
+	var gold_rate := 0.0
+	var workers_left := population
+	employed_workers = 0
+	available_jobs = 0
 	for entry in buildings:
-		var amount := int(entry.level)
-		if entry.type == "lumber_camp": wood_rate += amount * 2
-		elif entry.type == "quarry": stone_rate += amount * 2
-		elif entry.type == "farm": food_rate += amount * 3
-		elif entry.type == "iron_mine": iron_rate += amount
-		elif entry.type == "market": gold_rate += amount
-	resources.wood += int(round(float(wood_rate) * relic_income_bonus))
-	resources.stone += int(round(float(stone_rate) * relic_income_bonus))
-	resources.food += int(round(float(food_rate) * relic_income_bonus))
-	resources.iron += int(round(float(iron_rate) * relic_income_bonus))
-	resources.gold += int(round(float(gold_rate) * relic_income_bonus))
-	var upkeep := int(ceil(float(soldiers.size()) * 0.25))
-	resources.food = maxi(0, int(resources.food) - upkeep)
-	if wood_rate > 0 or stone_rate > 0 or food_rate > 0 or iron_rate > 0 or gold_rate > 0:
-		status_label.text = "Production / 5 sec: +%d wood, +%d stone, +%d food, +%d iron, +%d gold. Army upkeep: -%d food." % [wood_rate, stone_rate, food_rate, iron_rate, gold_rate, upkeep]
+		var kind := str(entry.type)
+		var required_workers := _building_worker_demand(kind)
+		if required_workers <= 0:
+			continue
+		available_jobs += required_workers
+		var assigned := mini(workers_left, required_workers)
+		workers_left -= assigned
+		employed_workers += assigned
+		var staffing := float(assigned) / float(required_workers)
+		var amount := float(entry.level)
+		match kind:
+			"lumber_camp": wood_rate += amount * 2.0 * staffing
+			"quarry": stone_rate += amount * 2.0 * staffing
+			"farm": food_rate += amount * 3.0 * staffing
+			"iron_mine": iron_rate += amount * staffing
+			"market": gold_rate += amount * staffing
+	resources.wood += int(round(wood_rate * relic_income_bonus))
+	resources.stone += int(round(stone_rate * relic_income_bonus))
+	resources.food += int(round(food_rate * relic_income_bonus))
+	resources.iron += int(round(iron_rate * relic_income_bonus))
+	resources.gold += int(round(gold_rate * relic_income_bonus))
+	var army_upkeep := int(ceil(float(soldiers.size()) * 0.25))
+	var citizen_upkeep := int(ceil(float(population) / 10.0))
+	var total_food_demand := army_upkeep + citizen_upkeep
+	if int(resources.food) >= total_food_demand:
+		resources.food -= total_food_demand
+		starvation_cycles = 0
+	else:
+		resources.food = 0
+		starvation_cycles += 1
+		if starvation_cycles >= 3 and population > 0:
+			population -= 1
+			starvation_cycles = 0
+			status_label.text = "Starvation! One resident has left the settlement."
+	if wood_rate > 0.0 or stone_rate > 0.0 or food_rate > 0.0 or iron_rate > 0.0 or gold_rate > 0.0:
+		status_label.text = "Production / 5 sec: +%.1f wood, +%.1f stone, +%.1f food, +%.1f iron, +%.1f gold. Workers: %d / %d. Food upkeep: -%d." % [wood_rate, stone_rate, food_rate, iron_rate, gold_rate, employed_workers, available_jobs, total_food_demand]
+	_update_ui()
+
+
+func _building_worker_demand(kind: String) -> int:
+	match kind:
+		"lumber_camp", "quarry", "iron_mine": return 3
+		"farm": return 4
+		"market": return 2
+	return 0
+
+
+func _get_housing_capacity() -> int:
+	var capacity := 8
+	for entry in buildings:
+		if str(entry.type) == "cottage":
+			capacity += 8 * int(entry.level)
+	return capacity
+
+
+func _try_population_growth() -> void:
+	if population >= _get_housing_capacity():
+		return
+	if int(resources.food) < 20:
+		return
+	resources.food -= 5
+	population += 1
+	status_label.text = "A new family has settled in the ward. Population: %d." % population
 	_update_ui()
 
 func _save_game() -> void:
@@ -2399,7 +2486,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
+	var payload := {"population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -2434,6 +2521,9 @@ func _load_game() -> void:
 			restored_hp = clampf(float(loaded_wall_hp[wall_y]), 0.0, WALL_SEGMENT_MAX_HP)
 		_set_wall_segment_hp(wall_y, restored_hp)
 	wave_number = int(parsed.get("wave_number", 0))
+	population = clampi(int(parsed.get("population", 8)), 0, 500)
+	population_growth_timer = clampf(float(parsed.get("population_growth_timer", 0.0)), 0.0, 30.0)
+	starvation_cycles = clampi(int(parsed.get("starvation_cycles", 0)), 0, 3)
 	campaign_objective_index = clampi(int(parsed.get("campaign_objective_index", 0)), 0, CAMPAIGN_OBJECTIVES.size())
 	campaign_objective_progress = maxi(0, int(parsed.get("campaign_objective_progress", 0)))
 	if campaign_objective_index < CAMPAIGN_OBJECTIVES.size():
@@ -2553,6 +2643,9 @@ func _update_ui() -> void:
 			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
 			objective_label.text = "WARDEN'S CHARTER  •  %d / %d\n%s\n%s  (%d / %d)" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), str(current_objective.description), campaign_objective_progress, int(current_objective.target)]
 	ui_label.text = "WOOD %d     STONE %d     GOLD %d     FOOD %d     IRON %d     |     BUILDINGS %d   ARMY %d   ENEMIES %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
+	if population_label != null:
+		var housing := _get_housing_capacity()
+		population_label.text = "SETTLEMENT  •  %d / %d residents\nWorkers: %d / %d jobs filled  •  Unemployed: %d\nFood demand: %d per 5 sec  •  Growth: %s" % [population, housing, employed_workers, available_jobs, maxi(0, population - employed_workers), int(ceil(float(population) / 10.0)), "ready" if population < housing and resources.food >= 20 else "needs housing / food"]
 	if army_label != null:
 		army_label.text = "Garrison: %d / 32 soldiers   •   Upkeep: %d Food / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
