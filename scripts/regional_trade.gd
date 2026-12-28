@@ -517,10 +517,10 @@ func get_trade_report() -> String:
 	return report
 
 func get_market_report() -> String:
-	var lines: Array[String] = ["MARKET INDEX"]
+	var market_lines: PackedStringArray = PackedStringArray(["MARKET INDEX"])
 	for resource_id in RESOURCE_IDS:
-		lines.append("%s  ×%.2f  •  %d available" % [resource_id.capitalize(),get_market_price(resource_id),get_available(resource_id)])
-	return "\n".join(lines)
+		market_lines.append("%s  ×%.2f  •  %d available" % [resource_id.capitalize(), get_market_price(resource_id), get_available(resource_id)])
+	return "\n".join(market_lines)
 
 func get_ledger(limit: int = 12) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
