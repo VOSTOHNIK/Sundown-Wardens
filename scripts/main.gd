@@ -1948,10 +1948,11 @@ func _process(delta: float) -> void:
 	_update_soldiers(game_delta)
 	elapsed += game_delta
 	population_growth_timer += game_delta
-	settlement_event_timer += game_delta
-	if settlement_event_timer >= 75.0 and pending_settlement_event.is_empty():
-		settlement_event_timer = 0.0
-		_trigger_settlement_event()
+	if pending_settlement_event.is_empty():
+		settlement_event_timer += game_delta
+		if settlement_event_timer >= 75.0:
+			settlement_event_timer = 0.0
+			_trigger_settlement_event()
 	if population_growth_timer >= 30.0:
 		population_growth_timer -= 30.0
 		_try_population_growth()
@@ -2566,9 +2567,12 @@ func _resolve_settlement_event(choice: int) -> void:
 
 func _building_worker_demand(kind: String) -> int:
 	match kind:
-		"lumber_camp", "quarry", "iron_mine": return 3
-		"farm": return 4
-		"market": return 2
+		"lumber_camp", "quarry", "iron_mine":
+			return 3
+		"farm":
+			return 4
+		"market":
+			return 2
 	return 0
 
 
