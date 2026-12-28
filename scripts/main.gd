@@ -4052,6 +4052,8 @@ func _update_ui() -> void:
 			selected_technology = str(technology_option.get_item_metadata(technology_option.selected))
 		var selected_status: String = str(technology_system.get_status(selected_technology)) if not selected_technology.is_empty() else "Choose a research project."
 		technology_status_label.text = "📚 %s\n%s\n%s" % [technology_system.get_title(selected_technology), technology_system.get_details(selected_technology), selected_status]
+	if trade_status_label != null and regional_trade != null:
+		trade_status_label.text = regional_trade.get_trade_report()
 	if population_label != null:
 		var housing := _get_housing_capacity()
 		population_label.text = "👥 %d/%d   🧑‍🌾 %d/%d   🍖 %d/5s" % [population, housing, employed_workers, available_jobs, int(ceil(float(population) / 10.0))]
@@ -4084,11 +4086,26 @@ func _update_ui() -> void:
 		army_order_label.text = "SELECTED SQUAD  %d / %d\nRight-click ground to move. Right-click enemies to attack-move." % [selected_soldiers.size(), soldiers.size()]
 	if not selected_soldiers.is_empty():
 		var valid_selection := 0
+		var selected_hp := 0.0
+		var selected_max_hp := 0.0
+		var selected_types: Dictionary = {}
+		var selected_order := "guard"
 		for soldier_index in selected_soldiers:
-			if soldier_index >= 0 and soldier_index < soldiers.size():
-				valid_selection += 1
-		selection_label.text = "Selected army: %d soldiers" % valid_selection
-		building_info_label.text = "Right-click to move or attack-move. Hold Shift while clicking soldiers to add them to the selection.\nBattle relics: %s" % (", ".join(relic_names) if not relic_names.is_empty() else "none")
+			if soldier_index < 0 or soldier_index >= soldiers.size():
+				continue
+			var selected_data: Dictionary = soldiers[soldier_index]
+			valid_selection += 1
+			selected_hp += float(selected_data.get("hp", 0.0))
+			selected_max_hp += float(selected_data.get("max_hp", 0.0))
+			var selected_type := str(selected_data.get("type", "soldier"))
+			selected_types[selected_type] = int(selected_types.get(selected_type, 0)) + 1
+			selected_order = str(selected_data.get("order", selected_order))
+		var composition_parts: PackedStringArray = PackedStringArray()
+		for type_key in selected_types.keys():
+			composition_parts.append("%s ×%d" % [str(type_key).capitalize(), int(selected_types[type_key])])
+		var hp_percent := 100.0 if selected_max_hp <= 0.0 else selected_hp / selected_max_hp * 100.0
+		selection_label.text = "SELECTED SQUAD  •  %d SOLDIERS" % valid_selection
+		building_info_label.text = "COMPOSITION\n%s\nHEALTH  %.0f%%  (%d / %d)\nCURRENT ORDER  %s\nRight-click to move or attack-move. Shift-click soldiers to add them.\nBattle relics: %s" % [", ".join(composition_parts), hp_percent, int(selected_hp), int(selected_max_hp), selected_order.replace("_", " ").capitalize(), ", ".join(relic_names) if not relic_names.is_empty() else "none"]
 	elif selected_index >= 0 and selected_index < buildings.size():
 		var entry: Dictionary = buildings[selected_index]
 		selection_label.text = "Selected: %s  •  Level %d/3" % [BUILDINGS[entry.type].title, entry.level]
