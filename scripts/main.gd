@@ -181,6 +181,9 @@ func _set_wall_segment_hp(grid_y: int, hp: float) -> void:
 		var material := node.material_override as StandardMaterial3D
 		var ratio := float(data.hp) / WALL_SEGMENT_MAX_HP
 		material.albedo_color = Color(0.43, 0.20 + 0.23 * ratio, 0.18 + 0.21 * ratio)
+	else:
+		_create_wall_segment(grid_y, float(data.hp))
+		return
 	wall_segments[grid_y] = data
 
 func _refresh_gate_visual() -> void:
@@ -340,6 +343,9 @@ func _create_ui() -> void:
 	repair_gate_button.text = "Repair gate (30W / 25S)"
 	repair_gate_button.pressed.connect(_repair_gate)
 	siege_row.add_child(repair_gate_button)
+	wall_health_label = Label.new()
+	wall_health_label.text = "Wall: 0 HP"
+	column.add_child(wall_health_label)
 	var speed_row := HBoxContainer.new()
 	column.add_child(speed_row)
 	var speed_caption := Label.new()
@@ -840,13 +846,13 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 			break
 	if route_ids.is_empty():
 		var y_step: int = 1
-		if start.y > GATE_GRID_Y:
+		if start.y > breach_target_y:
 			y_step = -1
-		var y_stop: int = GATE_GRID_Y + y_step
+		var y_stop: int = breach_target_y + y_step
 		for y in range(start.y, y_stop, y_step):
 			route_ids.append(Vector2i(start.x, y))
 		for x in range(start.x - 1, goal.x - 1, -1):
-			route_ids.append(Vector2i(x, GATE_GRID_Y))
+			route_ids.append(Vector2i(x, breach_target_y))
 	generated_route.clear()
 	for id in route_ids:
 		generated_route.append(_cell_center(id))
