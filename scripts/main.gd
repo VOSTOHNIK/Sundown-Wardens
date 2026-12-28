@@ -81,6 +81,7 @@ var projectiles: Array[Dictionary] = []
 var building_info_label: Label
 var rain_particles: CPUParticles3D
 var frost_particles: CPUParticles3D
+var selection_marker: MeshInstance3D
 var wall_health_bar: ProgressBar
 var gate_health_bar: ProgressBar
 var keep_health_bar: ProgressBar
@@ -200,6 +201,7 @@ func _ready() -> void:
 	_create_menu()
 	_create_ghost()
 	_create_core()
+	_create_selection_marker()
 	# Apply the default construction selection only after every UI control and the ghost exist.
 	if is_instance_valid(build_option) and build_option.item_count > 0:
 		_on_build_option_selected(build_option.selected)
@@ -2919,6 +2921,69 @@ func _discard_projectiles_for_target(target: Node3D) -> void:
 		if not is_instance_valid(shot_target) or shot_target == target:
 			_dispose_projectile(i)
 
+func _create_selection_marker() -> void:
+	selection_marker = MeshInstance3D.new()
+	selection_marker.name = "SelectionMarker"
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.58
+	ring_mesh.outer_radius = 0.72
+	ring_mesh.rings = 32
+	ring_mesh.ring_segments = 8
+	selection_marker.mesh = ring_mesh
+	selection_marker.rotation.x = PI * 0.5
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(0.94, 0.73, 0.30, 0.88)
+	ring_material.emission_enabled = true
+	ring_material.emission = Color(0.48, 0.27, 0.06)
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	selection_marker.material_override = ring_material
+	selection_marker.position.y = 0.055
+	selection_marker.visible = false
+	add_child(selection_marker)
+
+
+func _update_selection_marker() -> void:
+	if not is_instance_valid(selection_marker):
+		return
+	if not selected_soldiers.is_empty():
+		var center := Vector3.ZERO
+		var valid_count := 0
+		for soldier_index in selected_soldiers:
+			if soldier_index < 0 or soldier_index >= soldiers.size():
+				continue
+			var soldier_node: Node3D = soldiers[soldier_index].node
+			if not is_instance_valid(soldier_node):
+				continue
+			center += soldier_node.position
+			valid_count += 1
+		if valid_count <= 0:
+			selection_marker.visible = false
+			return
+		center /= float(valid_count)
+		var spread := 0.0
+		for soldier_index in selected_soldiers:
+			if soldier_index < 0 or soldier_index >= soldiers.size():
+				continue
+			var soldier_node: Node3D = soldiers[soldier_index].node
+			if is_instance_valid(soldier_node):
+				spread = maxf(spread, Vector2(soldier_node.position.x - center.x, soldier_node.position.z - center.z).length())
+		selection_marker.position = Vector3(center.x, 0.055, center.z)
+		var marker_scale := clampf(1.0 + spread * 0.18, 1.0, 3.2)
+		selection_marker.scale = Vector3(marker_scale, 1.0, marker_scale)
+		selection_marker.visible = true
+	elif selected_index >= 0 and selected_index < buildings.size():
+		var building_node: Node3D = buildings[selected_index].node
+		if is_instance_valid(building_node):
+			selection_marker.position = Vector3(building_node.position.x, 0.055, building_node.position.z)
+			selection_marker.scale = Vector3(1.55, 1.0, 1.55)
+			selection_marker.visible = true
+		else:
+			selection_marker.visible = false
+	else:
+		selection_marker.visible = false
+
+
 func _create_ghost() -> void:
 	ghost = MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -3020,6 +3085,7 @@ func _process(delta: float) -> void:
 	enemy_animation_time += delta
 	_animate_enemies()
 	_animate_soldiers()
+	_update_selection_marker()
 	if is_instance_valid(core_node) and core_node.has_meta("core_banner"):
 		var core_banner: Node3D = core_node.get_meta("core_banner")
 		core_banner.rotation.x = sin(enemy_animation_time * 2.0) * 0.08
