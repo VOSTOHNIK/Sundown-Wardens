@@ -796,7 +796,9 @@ func _create_ui() -> void:
 		var unit_card := Button.new()
 		unit_card.custom_minimum_size = Vector2(104, 76)
 		unit_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		unit_card.text = "%s\n%s\n🍖%d  ⚙%d  🪙%d" % [str(unit_icons.get(unit_key, "⚔")), str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
+		unit_card.text = "%s\n🍖%d  ⚙%d  🪙%d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
+		unit_card.icon = load("res://assets/ui/units/%s.svg" % str(unit_key))
+		unit_card.expand_icon = true
 		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
 		unit_card.add_theme_font_size_override("font_size", 12)
 		unit_card.pressed.connect(_on_recruit_card_pressed.bind(recruit_option.item_count - 1))
@@ -1005,8 +1007,10 @@ func _on_build_category_selected(index: int) -> void:
 		card.custom_minimum_size = Vector2(112, 108)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.clip_text = true
-		card.text = "%s\n%s\n🪵%d  🪨%d  🪙%d" % [str(icon_map.get(key, "◆")), title, data.wood, data.stone, data.gold]
-		card.add_theme_font_size_override("font_size", 14)
+		card.text = "%s\n🪵%d  🪨%d  🪙%d" % [title, data.wood, data.stone, data.gold]
+		card.icon = load("res://assets/ui/buildings/%s.svg" % key)
+		card.expand_icon = true
+		card.add_theme_font_size_override("font_size", 12)
 		card.add_theme_color_override("font_color", Color(0.91, 0.87, 0.74))
 		card.tooltip_text = "%s\nCost: %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold]
 		card.pressed.connect(_on_build_card_pressed.bind(key))
