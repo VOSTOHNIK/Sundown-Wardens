@@ -94,11 +94,24 @@ var build_option: OptionButton
 var recruit_option: OptionButton
 var soldiers: Array[Dictionary] = []
 var soldier_cooldowns: Dictionary = {}
+var selected_soldiers: Array[int] = []
+var army_order_label: Label
+var tower_priority_option: OptionButton
+var tower_target_priority := "closest"
+var reward_option: OptionButton
+var reward_button: Button
+var reward_pending := false
+var relic_tower_damage := 1.0
+var relic_army_damage := 1.0
+var relic_income_bonus := 1.0
+var relic_names: Array[String] = []
 const UNIT_DATA := {
 	"swordsman": {"title": "Swordsman", "food": 12, "iron": 2, "gold": 8, "hp": 110.0, "damage": 17.0, "range": 3.2, "interval": 0.9, "speed": 0.0},
 	"archer": {"title": "Archer", "food": 10, "iron": 1, "gold": 14, "hp": 65.0, "damage": 13.0, "range": 11.0, "interval": 1.15, "speed": 0.0},
 	"spearman": {"title": "Spearman", "food": 14, "iron": 3, "gold": 10, "hp": 95.0, "damage": 25.0, "range": 3.8, "interval": 1.3, "speed": 0.0},
-	"knight": {"title": "Knight", "food": 20, "iron": 8, "gold": 35, "hp": 190.0, "damage": 38.0, "range": 4.0, "interval": 1.0, "speed": 0.0}
+	"knight": {"title": "Knight", "food": 20, "iron": 8, "gold": 35, "hp": 190.0, "damage": 38.0, "range": 4.0, "interval": 1.0, "speed": 0.0},
+	"crossbow": {"title": "Crossbow", "food": 16, "iron": 5, "gold": 22, "hp": 78.0, "damage": 28.0, "range": 13.0, "interval": 1.65, "speed": 0.0},
+	"guardian": {"title": "Guardian", "food": 24, "iron": 10, "gold": 28, "hp": 250.0, "damage": 23.0, "range": 3.4, "interval": 1.2, "speed": 0.0}
 }
 
 func _ready() -> void:
@@ -373,6 +386,33 @@ func _create_ui() -> void:
 	recruit_button.text = "Recruit selected unit"
 	recruit_button.pressed.connect(_recruit_selected_unit)
 	column.add_child(recruit_button)
+	army_order_label = Label.new()
+	army_order_label.text = "Select soldiers, then right-click a destination to move or attack-move."
+	army_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	army_order_label.add_theme_font_size_override("font_size", 12)
+	column.add_child(army_order_label)
+	var priority_heading := Label.new()
+	priority_heading.text = "TOWER TARGET PRIORITY"
+	column.add_child(priority_heading)
+	tower_priority_option = OptionButton.new()
+	for priority in ["closest", "strongest", "weakest", "fastest", "siege"]:
+		tower_priority_option.add_item(priority.capitalize())
+	tower_priority_option.item_selected.connect(_on_tower_priority_selected)
+	column.add_child(tower_priority_option)
+	var reward_heading := Label.new()
+	reward_heading.text = "BATTLE REWARD"
+	column.add_child(reward_heading)
+	reward_option = OptionButton.new()
+	reward_option.add_item("Ember Runes — +15% tower damage")
+	reward_option.add_item("Warden Oath — +20% army damage")
+	reward_option.add_item("Supply Charter — +10% resource income")
+	reward_option.visible = false
+	column.add_child(reward_option)
+	reward_button = Button.new()
+	reward_button.text = "Claim battle reward"
+	reward_button.visible = false
+	reward_button.pressed.connect(_claim_battle_reward)
+	column.add_child(reward_button)
 	column.add_child(HSeparator.new())
 	var siege_heading := Label.new()
 	siege_heading.text = "SIEGE COMMAND"
@@ -441,6 +481,31 @@ func _create_ui() -> void:
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
 	layer.add_child(footer)
+
+func _on_tower_priority_selected(index: int) -> void:
+	var priorities := ["closest", "strongest", "weakest", "fastest", "siege"]
+	if index >= 0 and index < priorities.size():
+		tower_target_priority = priorities[index]
+		status_label.text = "Tower target priority: %s." % tower_target_priority.capitalize()
+
+func _claim_battle_reward() -> void:
+	if not reward_pending or reward_option == null:
+		return
+	match reward_option.selected:
+		0:
+			relic_tower_damage *= 1.15
+			relic_names.append("Ember Runes")
+		1:
+			relic_army_damage *= 1.20
+			relic_names.append("Warden Oath")
+		2:
+			relic_income_bonus *= 1.10
+			relic_names.append("Supply Charter")
+	reward_pending = false
+	reward_option.visible = false
+	reward_button.visible = false
+	status_label.text = "Relic claimed: %s." % relic_names[-1]
+	_update_ui()
 
 func _on_build_category_selected(index: int) -> void:
 	if build_option == null:
@@ -744,8 +809,8 @@ func _recruit_unit(unit_type: String) -> void:
 	if not _has_barracks():
 		status_label.text = "Build a Barracks before recruiting soldiers."
 		return
-	if soldiers.size() >= 24:
-		status_label.text = "The garrison is full (24 soldiers)."
+	if soldiers.size() >= 32:
+		status_label.text = "The garrison is full (32 soldiers)."
 		return
 	if not UNIT_DATA.has(unit_type):
 		return
@@ -795,7 +860,7 @@ func _add_soldier(unit_type: String) -> void:
 	var row := int(index / 8)
 	soldier.position = Vector3(-17.0 + float(row) * 1.0, 0.0, -7.0 + float(slot) * 1.8)
 	add_child(soldier)
-	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp)})
+	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp), "order": "guard"})
 	soldier_cooldowns[index] = randf_range(0.0, 0.4)
 
 func _clear_soldiers() -> void:
@@ -816,10 +881,6 @@ func _update_soldiers(delta: float) -> void:
 	for i in range(soldiers.size()):
 		var soldier_data: Dictionary = soldiers[i]
 		var stats: Dictionary = UNIT_DATA[str(soldier_data.type)]
-		var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
-		if cooldown > 0.0:
-			soldier_cooldowns[i] = cooldown
-			continue
 		var soldier_node: Node3D = soldier_data.node
 		var target_index := -1
 		var best_distance := float(stats.range)
@@ -830,18 +891,38 @@ func _update_soldiers(delta: float) -> void:
 				best_distance = distance
 				target_index = enemy_index
 		if target_index >= 0:
-			var target_data: Dictionary = enemies[target_index]
-			target_data.hp = float(target_data.hp) - float(stats.damage)
-			enemies[target_index] = target_data
-			var target_node: Node3D = target_data.node
-			if float(target_data.hp) <= 0.0:
-				_remove_enemy(target_index)
-			soldier_cooldowns[i] = float(stats.interval)
-		else:
-			soldier_cooldowns[i] = 0.25
+			var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
+			if cooldown <= 0.0:
+				var target_data: Dictionary = enemies[target_index]
+				var damage := float(stats.damage) * relic_army_damage
+				if str(soldier_data.type) == "crossbow" and str(target_data.type) in ["armored", "siege_titan", "brute"]:
+					damage *= 1.45
+				target_data.hp = float(target_data.hp) - damage
+				enemies[target_index] = target_data
+				if float(target_data.hp) <= 0.0:
+					_remove_enemy(target_index)
+				soldier_cooldowns[i] = float(stats.interval)
+			else:
+				soldier_cooldowns[i] = cooldown
+			continue
+		if soldier_data.has("order_position"):
+			var destination: Vector3 = soldier_data.order_position + soldier_data.get("formation_offset", Vector3.ZERO)
+			var offset := destination - soldier_node.position
+			if offset.length() > 0.35:
+				soldier_node.position += offset.normalized() * 3.4 * delta
+			else:
+				soldier_node.position = destination
+				if str(soldier_data.get("order", "")) == "move":
+					soldier_data.erase("order_position")
+					soldier_data.erase("formation_offset")
+					soldier_data.erase("order")
+					soldiers[i] = soldier_data
+		soldier_cooldowns[i] = maxf(0.0, float(soldier_cooldowns.get(i, 0.0)) - delta)
 
 func _start_wave() -> void:
-	if wave_active or core_health <= 0:
+	if wave_active or core_health <= 0 or reward_pending:
+		if reward_pending:
+			status_label.text = "Claim your battle reward before starting the next wave."
 		return
 	wave_number += 1
 	wave_active = true
@@ -866,6 +947,8 @@ func _spawn_enemy() -> void:
 	var cycle := wave_spawn_index % 6
 	if wave_number >= 5 and wave_number % 5 == 0 and wave_spawn_index == 0:
 		enemy_type = "siege_titan"
+	elif wave_number >= 3 and cycle == 3:
+		enemy_type = "banner"
 	elif wave_number >= 3 and cycle == 5:
 		enemy_type = "saboteur"
 	elif wave_number >= 4 and cycle == 1:
@@ -897,6 +980,11 @@ func _spawn_enemy() -> void:
 			speed *= 1.12
 			color = Color(0.66, 0.29, 0.18)
 			body_scale = Vector3(0.68, 0.88, 0.48)
+		"banner":
+			hp *= 1.35
+			speed *= 0.82
+			color = Color(0.42, 0.30, 0.58)
+			body_scale = Vector3(0.82, 1.25, 0.58)
 		"armored":
 			hp *= 2.0
 			speed *= 0.72
@@ -1148,6 +1236,16 @@ func _update_enemies(delta: float) -> void:
 		var hp_ratio := clampf(float(enemy_data.hp) / float(enemy_data.max_hp), 0.0, 1.0)
 		hp_bar.scale.x = maxf(0.02, hp_ratio)
 		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
+		if str(enemy_data.get("type", "")) == "banner":
+			for ally_index in range(enemies.size()):
+				if ally_index == i:
+					continue
+				var ally: Dictionary = enemies[ally_index]
+				var ally_node: Node3D = ally.node
+				var aura_distance := Vector2(ally_node.position.x - enemy_node.position.x, ally_node.position.z - enemy_node.position.z).length()
+				if aura_distance <= 7.0:
+					ally.hp = minf(float(ally.max_hp), float(ally.hp) + 2.0 * delta)
+					enemies[ally_index] = ally
 		var triggered: Dictionary = enemy_data.get("triggered_defenses", {})
 		var enemy_removed := false
 		for defense_index in range(buildings.size()):
@@ -1272,7 +1370,11 @@ func _remove_enemy(index: int) -> void:
 		var reward := 15 + wave_number * 5
 		resources.gold += reward
 		resources.wood += 8 + wave_number * 2
-		status_label.text = "Wave %d defeated! Reward: %d gold." % [wave_number, reward]
+		reward_pending = true
+		if reward_option != null:
+			reward_option.visible = true
+			reward_button.visible = true
+		status_label.text = "Wave %d defeated! Choose one battle relic. Reward: %d gold." % [wave_number, reward]
 	_update_ui()
 
 func _update_towers(delta: float) -> void:
@@ -1290,14 +1392,26 @@ func _update_towers(delta: float) -> void:
 		var attack_range := float(stats.range) + float(level - 1)
 		var target_index := -1
 		var nearest := attack_range
+		var best_priority := -INF
 		for enemy_index in range(enemies.size()):
-			var enemy_position: Vector3 = enemies[enemy_index].node.position
+			var enemy_data: Dictionary = enemies[enemy_index]
+			var enemy_position: Vector3 = enemy_data.node.position
 			var distance := Vector2(tower_position.x - enemy_position.x, tower_position.z - enemy_position.z).length()
-			if distance < nearest:
+			if distance > attack_range:
+				continue
+			var priority_score := 0.0
+			match tower_target_priority:
+				"closest": priority_score = -distance
+				"strongest": priority_score = float(enemy_data.hp)
+				"weakest": priority_score = -float(enemy_data.hp)
+				"fastest": priority_score = float(enemy_data.speed)
+				"siege": priority_score = 100.0 if str(enemy_data.type) in ["saboteur", "siege_titan", "brute"] else 0.0
+			if priority_score > best_priority:
+				best_priority = priority_score
 				nearest = distance
 				target_index = enemy_index
 		if target_index >= 0:
-			var damage := float(stats.damage) * (1.0 + 0.25 * float(level - 1))
+			var damage := float(stats.damage) * relic_tower_damage * (1.0 + 0.25 * float(level - 1))
 			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed))
 			tower_cooldowns[i] = float(stats.interval) * pow(0.92, float(level - 1))
 
@@ -1436,6 +1550,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_place_building()
 			else:
 				_select_at_mouse()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			_issue_army_order()
 
 func _select_building(key: String) -> void:
 	placing_type = key
@@ -1622,11 +1738,52 @@ func _make_building_visual(kind: String, level: int) -> Node3D:
 func _select_at_mouse() -> void:
 	var hit = _get_mouse_ground_position()
 	if hit == null: return
+	var nearest_soldier := -1
+	var nearest_distance := 1.35
+	for i in range(soldiers.size()):
+		var soldier_node: Node3D = soldiers[i].node
+		var distance := Vector2(soldier_node.position.x - hit.x, soldier_node.position.z - hit.z).length()
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest_soldier = i
+	if nearest_soldier >= 0:
+		selected_soldiers = [nearest_soldier]
+		selected_index = -1
+		_update_ui()
+		return
+	selected_soldiers.clear()
 	var cell := _get_cell(hit)
 	if placed_cells.has(cell):
 		selected_index = int(placed_cells[cell])
 	else:
 		selected_index = -1
+	_update_ui()
+
+func _issue_army_order() -> void:
+	if selected_soldiers.is_empty():
+		return
+	var hit = _get_mouse_ground_position()
+	if hit == null:
+		return
+	var target_enemy := -1
+	var closest := 2.0
+	for i in range(enemies.size()):
+		var enemy_node: Node3D = enemies[i].node
+		var distance := Vector2(enemy_node.position.x - hit.x, enemy_node.position.z - hit.z).length()
+		if distance < closest:
+			closest = distance
+			target_enemy = i
+	for slot in range(selected_soldiers.size()):
+		var soldier_index := selected_soldiers[slot]
+		if soldier_index < 0 or soldier_index >= soldiers.size():
+			continue
+		var data: Dictionary = soldiers[soldier_index]
+		var destination: Vector3 = hit + Vector3(float(slot % 3) * 1.2, 0.0, float(int(slot / 3)) * 1.2)
+		data.order = "attack_move" if target_enemy >= 0 else "move"
+		data.order_position = enemies[target_enemy].node.position if target_enemy >= 0 else destination
+		data.formation_offset = destination - hit
+		soldiers[soldier_index] = data
+	status_label.text = "Army order issued: %d soldiers." % selected_soldiers.size()
 	_update_ui()
 
 func _upgrade_selected() -> void:
@@ -1673,7 +1830,7 @@ func _produce_resources() -> void:
 	resources.stone += stone_rate
 	resources.food += food_rate
 	resources.iron += iron_rate
-	resources.gold += gold_rate
+	resources.gold += int(round(float(gold_rate) * relic_income_bonus))
 	var upkeep := int(ceil(float(soldiers.size()) * 0.25))
 	resources.food = maxi(0, int(resources.food) - upkeep)
 	if wood_rate > 0 or stone_rate > 0 or food_rate > 0 or iron_rate > 0 or gold_rate > 0:
@@ -1688,7 +1845,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army()}
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -1722,6 +1879,14 @@ func _load_game() -> void:
 		if wall_y < loaded_wall_hp.size():
 			restored_hp = clampf(float(loaded_wall_hp[wall_y]), 0.0, WALL_SEGMENT_MAX_HP)
 		_set_wall_segment_hp(wall_y, restored_hp)
+	wave_number = int(parsed.get("wave_number", 0))
+	tower_target_priority = str(parsed.get("tower_priority", "closest"))
+	relic_tower_damage = float(parsed.get("relic_tower_damage", 1.0))
+	relic_army_damage = float(parsed.get("relic_army_damage", 1.0))
+	relic_income_bonus = float(parsed.get("relic_income_bonus", 1.0))
+	relic_names.clear()
+	for relic in parsed.get("relic_names", []):
+		relic_names.append(str(relic))
 	route_seed = int(parsed.get("route_seed", 0))
 	if route_seed != 0:
 		_generate_random_route_from_seed(route_seed)
@@ -1795,7 +1960,7 @@ func _update_ui() -> void:
 	if ui_label == null: return
 	ui_label.text = "WOOD %d     STONE %d     GOLD %d     FOOD %d     IRON %d     |     BUILDINGS %d   ARMY %d   ENEMIES %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
 	if army_label != null:
-		army_label.text = "Garrison: %d / 24 soldiers   •   Upkeep: %d Food / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
+		army_label.text = "Garrison: %d / 32 soldiers   •   Upkeep: %d Food / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
 		combat_label.text = "Wave %d • Core: %d HP" % [wave_number, core_health]
 	if gate_health_label != null:
@@ -1810,6 +1975,8 @@ func _update_ui() -> void:
 		wall_health_label.text = "Wall: %d / %d HP • breach target: %d" % [int(ceil(total_hp)), int(total_max), breach_target_y]
 	if castle_health_label != null:
 		castle_health_label.text = "Castle Keep: %d / 100 HP" % core_health
+	if army_order_label != null:
+		army_order_label.text = "Selected soldiers: %d  •  Right-click ground to move / attack-move." % selected_soldiers.size()
 	if selected_index >= 0 and selected_index < buildings.size():
 		var entry: Dictionary = buildings[selected_index]
 		selection_label.text = "Selected: %s  •  Level %d/3" % [BUILDINGS[entry.type].title, entry.level]
