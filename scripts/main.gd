@@ -1174,7 +1174,7 @@ func _dispatch_trade_caravan() -> void:
 	if regional_trade == null:
 		return
 	regional_trade.sync_inventory(resources)
-	var route_name := regional_trade.get_best_trade_route()
+	var route_name: String = str(regional_trade.get_best_trade_route())
 	if route_name.is_empty():
 		status_label.text = "No safe trade route is open."
 		return
@@ -1196,7 +1196,7 @@ func _sell_trade_wood() -> void:
 func _accept_trade_contract() -> void:
 	if regional_trade == null:
 		return
-	var contracts := regional_trade.get_contract_catalog()
+	var contracts: Array = regional_trade.get_contract_catalog()
 	if contracts.is_empty():
 		return
 	var selected_contract: Dictionary = contracts[mini(regional_trade.get_contract_count(), contracts.size() - 1)]
@@ -2567,8 +2567,8 @@ func _update_enemies(delta: float) -> void:
 
 
 func _get_repair_material_cost(base_cost: int) -> int:
-	var council_discount := settlement_council.get_repair_discount()
-	var final_cost := float(base_cost) * technology_system.multiplier("repair_cost") * (1.0 - council_discount)
+	var council_discount: float = float(settlement_council.get_repair_discount())
+	var final_cost: float = float(base_cost) * technology_system.multiplier("repair_cost") * (1.0 - council_discount)
 	return maxi(1, int(ceil(final_cost)))
 
 func _repair_gate() -> void:
@@ -2843,18 +2843,18 @@ func _create_ghost() -> void:
 func _update_climate_visuals(delta: float) -> void:
 	if world_climate == null:
 		return
-	var light_target := 1.25 * world_climate.get_ambient_strength()
+	var light_target: float = 1.25 * float(world_climate.get_ambient_strength())
 	if is_instance_valid(climate_sun):
 		climate_sun.light_energy = lerpf(climate_sun.light_energy, light_target, clampf(delta * 1.8, 0.0, 1.0))
 		climate_sun.light_color = Color.WHITE.lerp(world_climate.get_weather_color(), 0.22)
-		var day_ratio := world_climate.get_day_progress_ratio()
+		var day_ratio: float = float(world_climate.get_day_progress_ratio())
 		climate_sun.rotation_degrees.x = lerpf(-18.0, -68.0, day_ratio)
 		climate_sun.rotation_degrees.y = -35.0 + day_ratio * 190.0
 	if is_instance_valid(climate_world_environment) and climate_world_environment.environment != null:
 		var environment: Environment = climate_world_environment.environment
 		environment.ambient_light_color = Color(0.55, 0.61, 0.58).lerp(world_climate.get_sky_tint(), 0.28)
 	if climate_sky_material != null:
-		var tint := world_climate.get_sky_tint()
+		var tint: Color = world_climate.get_sky_tint()
 		climate_sky_material.sky_top_color = Color(0.055, 0.09, 0.13).lerp(tint, 0.16)
 		climate_sky_material.sky_horizon_color = Color(0.22, 0.25, 0.22).lerp(tint, 0.30)
 
@@ -3581,7 +3581,7 @@ func _produce_resources() -> void:
 	resources.food += int(round(food_rate * relic_income_bonus * technology_system.multiplier("food")))
 	resources.iron += int(round(iron_rate * relic_income_bonus * technology_system.multiplier("iron")))
 	resources.gold += int(round(gold_rate * relic_income_bonus * technology_system.multiplier("gold")))
-	var food_upkeep_modifier := world_climate.get_modifier("upkeep") * settlement_council.get_upkeep_modifier()
+	var food_upkeep_modifier: float = world_climate.get_modifier("upkeep") * settlement_council.get_upkeep_modifier()
 	var army_upkeep: int = int(ceil(float(soldiers.size()) * 0.25 * float(technology_system.multiplier("food_upkeep")) * food_upkeep_modifier))
 	var citizen_upkeep: int = int(ceil(float(population) / 10.0 * float(technology_system.multiplier("food_upkeep")) * food_upkeep_modifier))
 	var total_food_demand := army_upkeep + citizen_upkeep
