@@ -1165,7 +1165,7 @@ func _update_council_panel() -> void:
 		_on_council_policy_selected(council_policy_option.selected)
 	for perk_id in council_perk_buttons.keys():
 		var perk_button: Button = council_perk_buttons[perk_id]
-		var perk_status := settlement_council.get_perk_status(str(perk_id))
+		var perk_status: String = str(settlement_council.get_perk_status(str(perk_id)))
 		perk_button.text = "%s\n%s" % [settlement_council.get_perk_title(str(perk_id)), perk_status]
 		perk_button.disabled = settlement_council.has_perk(str(perk_id)) or settlement_council.council_level < settlement_council.get_perk_required_level(str(perk_id))
 		perk_button.tooltip_text = settlement_council.get_perk_description(str(perk_id)) + "\n" + perk_status
