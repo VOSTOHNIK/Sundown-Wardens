@@ -1080,6 +1080,76 @@ func _show_hud_tab(tab_name: String) -> void:
 	hud_council_panel.visible = tab_name == "COUNCIL"
 
 
+func _on_council_policy_selected(index: int) -> void:
+	if council_policy_option == null or index < 0 or index >= council_policy_option.item_count:
+		return
+	var policy_id := str(council_policy_option.get_item_metadata(index))
+	council_policy_info.text = "%s\nCost: %s\nDuration: %.0f seconds." % [settlement_council.get_policy_description(policy_id), settlement_council.get_policy_cost_text(policy_id), settlement_council.get_policy_duration(policy_id)]
+
+func _issue_council_policy() -> void:
+	if council_policy_option == null or council_policy_option.selected < 0:
+		return
+	var policy_id := str(council_policy_option.get_item_metadata(council_policy_option.selected))
+	var result: Dictionary = settlement_council.activate_policy(policy_id, {"resources":resources})
+	status_label.text = str(result.get("message", "The council has no response."))
+	_update_council_panel()
+	_update_ui()
+
+func _update_council_panel() -> void:
+	if settlement_council == null or world_climate == null:
+		return
+	if climate_status_label != null:
+		climate_status_label.text = "%s  %s\n%s\n%s\n%s" % [world_climate.get_season_icon(), world_climate.get_status_text(), world_climate.get_weather_icon() + " " + world_climate.get_weather_description(), world_climate.get_season_strategy(), world_climate.get_warning()]
+	if council_status_label != null:
+		council_status_label.text = settlement_council.get_council_report()
+	if council_policy_option != null and council_policy_option.selected >= 0:
+		_on_council_policy_selected(council_policy_option.selected)
+
+func _show_council_event(event_id: String) -> void:
+	var event_data: Dictionary = settlement_council.get_event(event_id)
+	var choices: Array = event_data.get("choices", [])
+	if choices.size() < 2:
+		return
+	pending_settlement_event = "council:" + event_id
+	settlement_event_label.text = "%s  •  %s\n%s" % [str(event_data.get("title", "COUNCIL")), settlement_council.get_event_category(event_id), str(event_data.get("description", ""))]
+	var choice_a: Dictionary = choices[0]
+	var choice_b: Dictionary = choices[1]
+	settlement_event_button_a.text = "%s\n%s" % [str(choice_a.get("title", "Choice A")), _format_council_cost(choice_a)]
+	settlement_event_button_b.text = "%s\n%s" % [str(choice_b.get("title", "Choice B")), _format_council_cost(choice_b)]
+	settlement_event_label.visible = true
+	settlement_event_button_a.visible = true
+	settlement_event_button_b.visible = true
+	status_label.text = "The Warden Council requires a decision: %s." % str(event_data.get("title", "Settlement event"))
+	_update_council_panel()
+
+func _format_council_cost(choice: Dictionary) -> String:
+	var costs: Dictionary = choice.get("cost", {})
+	var gains: Dictionary = choice.get("gain", {})
+	var parts: Array[String] = []
+	for resource_id in costs.keys():
+		parts.append("-%d %s" % [int(costs[resource_id]), str(resource_id).capitalize()])
+	for resource_id in gains.keys():
+		parts.append("+%d %s" % [int(gains[resource_id]), str(resource_id).capitalize()])
+	if parts.is_empty():
+		parts.append("No resource cost")
+	return "  ".join(parts)
+
+func _apply_storm_damage() -> void:
+	var candidates: Array[int] = []
+	for wall_y in wall_segments.keys():
+		var wall_data: Dictionary = wall_segments[wall_y]
+		if float(wall_data.get("hp", 0.0)) > 0.0:
+			candidates.append(int(wall_y))
+	if not candidates.is_empty() and randf() < 0.45:
+		var damaged_y: int = candidates[randi_range(0, candidates.size() - 1)]
+		var wall_data: Dictionary = wall_segments[damaged_y]
+		var impact_position: Vector3 = _cell_center(Vector2i(WALL_GRID_X, damaged_y)) + Vector3(0, 1.4, 0)
+		_set_wall_segment_hp(damaged_y, float(wall_data.hp) - 5.0)
+		_spawn_impact_effect(impact_position, Color(0.55, 0.66, 0.78), 0.8)
+		status_label.text = "Lightning struck wall segment %d. Inspect the defensive line." % damaged_y
+	else:
+		status_label.text = "A thunderclap rolls across the valley. The garrison holds its nerve."
+
 func _research_selected_technology() -> void:
 	if technology_option == null or technology_option.item_count == 0:
 		return
