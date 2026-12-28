@@ -106,8 +106,8 @@ var relic_army_damage := 1.0
 var relic_income_bonus := 1.0
 var relic_names: Array[String] = []
 const UNIT_DATA := {
-	"swordsman": {"title": "Swordsman", "food": 12, "iron": 2, "gold": 8, "hp": 110.0, "damage": 17.0, "range": 3.2, "interval": 0.9, "speed": 0.0},
-	"archer": {"title": "Archer", "food": 10, "iron": 1, "gold": 14, "hp": 65.0, "damage": 13.0, "range": 11.0, "interval": 1.15, "speed": 0.0},
+	"swordsman": {"title": "Swordsman", "food": 12, "iron": 0, "gold": 8, "hp": 110.0, "damage": 17.0, "range": 3.2, "interval": 0.9, "speed": 0.0},
+	"archer": {"title": "Archer", "food": 10, "iron": 0, "gold": 14, "hp": 65.0, "damage": 13.0, "range": 11.0, "interval": 1.15, "speed": 0.0},
 	"spearman": {"title": "Spearman", "food": 14, "iron": 3, "gold": 10, "hp": 95.0, "damage": 25.0, "range": 3.8, "interval": 1.3, "speed": 0.0},
 	"knight": {"title": "Knight", "food": 20, "iron": 8, "gold": 35, "hp": 190.0, "damage": 38.0, "range": 4.0, "interval": 1.0, "speed": 0.0},
 	"crossbow": {"title": "Crossbow", "food": 16, "iron": 5, "gold": 22, "hp": 78.0, "damage": 28.0, "range": 13.0, "interval": 1.65, "speed": 0.0},
@@ -846,8 +846,15 @@ func _recruit_unit(unit_type: String) -> void:
 	if not UNIT_DATA.has(unit_type):
 		return
 	var cost: Dictionary = UNIT_DATA[unit_type]
-	if int(resources.food) < int(cost.food) or int(resources.iron) < int(cost.iron) or int(resources.gold) < int(cost.gold):
-		status_label.text = "Not enough food, iron or gold to recruit this unit."
+	var missing: Array[String] = []
+	if int(resources.food) < int(cost.food):
+		missing.append("Food: need %d, have %d" % [int(cost.food), int(resources.food)])
+	if int(resources.iron) < int(cost.iron):
+		missing.append("Iron: need %d, have %d" % [int(cost.iron), int(resources.iron)])
+	if int(resources.gold) < int(cost.gold):
+		missing.append("Gold: need %d, have %d" % [int(cost.gold), int(resources.gold)])
+	if not missing.is_empty():
+		status_label.text = "Cannot recruit %s — %s." % [str(cost.title), "; ".join(missing)]
 		return
 	resources.food -= int(cost.food)
 	resources.iron -= int(cost.iron)
