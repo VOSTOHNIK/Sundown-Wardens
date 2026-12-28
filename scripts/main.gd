@@ -336,6 +336,8 @@ func _set_wall_segment_hp(grid_y: int, hp: float) -> void:
 	var node: MeshInstance3D = data.node
 	if float(data.hp) <= 0.0:
 		if is_instance_valid(node):
+			_spawn_impact_effect(node.global_position, Color(0.70, 0.57, 0.39), 1.4)
+			_spawn_debris_burst(node.global_position, Color(0.48, 0.46, 0.39), 12)
 			node.queue_free()
 		data.node = null
 	elif is_instance_valid(node):
@@ -2115,6 +2117,9 @@ func _update_enemies(delta: float) -> void:
 			var previous_gate_hp := gate_hp
 			gate_hp = maxf(0.0, gate_hp - 18.0 * delta)
 			if gate_hp <= 0.0:
+				if is_instance_valid(gate_node):
+					_spawn_impact_effect(gate_node.global_position + Vector3(0, 1.0, 0), Color(0.70, 0.43, 0.24), 1.7)
+					_spawn_debris_burst(gate_node.global_position, Color(0.37, 0.23, 0.14), 16)
 				_refresh_gate_visual()
 				status_label.text = "The main gate has fallen! The breach is open."
 			if int(previous_gate_hp) != int(gate_hp):
@@ -2190,8 +2195,79 @@ func _damage_core(amount: int) -> void:
 		status_label.text = "The settlement has fallen. Restart the prototype to try again."
 	_update_ui()
 
+func _spawn_impact_effect(world_position: Vector3, tint: Color, effect_scale: float = 1.0) -> void:
+	var effect_root := Node3D.new()
+	effect_root.position = world_position
+	add_child(effect_root)
+
+	var flash := MeshInstance3D.new()
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 0.22 * effect_scale
+	flash_mesh.height = 0.44 * effect_scale
+	flash.mesh = flash_mesh
+	var flash_material := StandardMaterial3D.new()
+	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flash_material.albedo_color = tint
+	flash_material.emission_enabled = true
+	flash_material.emission = tint * 0.75
+	flash.material_override = flash_material
+	effect_root.add_child(flash)
+
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.18 * effect_scale
+	ring_mesh.outer_radius = 0.25 * effect_scale
+	ring.mesh = ring_mesh
+	var ring_material := StandardMaterial3D.new()
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.albedo_color = tint.lightened(0.25)
+	ring_material.emission_enabled = true
+	ring_material.emission = tint * 0.5
+	ring.material_override = ring_material
+	ring.position.y = 0.08
+	effect_root.add_child(ring)
+
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(flash, "scale", Vector3.ONE * 2.2, 0.22).from(Vector3.ONE * 0.35)
+	tween.tween_property(ring, "scale", Vector3.ONE * 2.8, 0.26).from(Vector3.ONE * 0.3)
+	tween.tween_property(effect_root, "position:y", world_position.y + 0.42 * effect_scale, 0.24)
+	tween.chain().tween_callback(effect_root.queue_free)
+
+
+func _spawn_debris_burst(world_position: Vector3, tint: Color, amount: int = 7) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	for piece_index in range(amount):
+		var debris := MeshInstance3D.new()
+		var debris_mesh := BoxMesh.new()
+		debris_mesh.size = Vector3(rng.randf_range(0.10, 0.22), rng.randf_range(0.10, 0.25), rng.randf_range(0.10, 0.22))
+		debris.mesh = debris_mesh
+		var debris_material := StandardMaterial3D.new()
+		debris_material.albedo_color = tint.darkened(rng.randf_range(0.0, 0.35))
+		debris.material_override = debris_material
+		debris.position = world_position + Vector3(rng.randf_range(-0.45, 0.45), rng.randf_range(0.2, 1.0), rng.randf_range(-0.45, 0.45))
+		add_child(debris)
+		var travel := Vector3(rng.randf_range(-1.3, 1.3), rng.randf_range(0.25, 1.4), rng.randf_range(-1.3, 1.3))
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(debris, "position", debris.position + travel, 0.42)
+		tween.tween_property(debris, "rotation", Vector3(rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5)), 0.42)
+		tween.chain().tween_callback(debris.queue_free)
+
+
+
 func _remove_enemy(index: int) -> void:
 	var node: Node3D = enemies[index].node
+	var enemy_type := str(enemies[index].get("type", "raider"))
+	if is_instance_valid(node) and node.is_inside_tree():
+		var death_tint := Color(0.48, 0.63, 0.32)
+		if enemy_type in ["brute", "siege_titan"]:
+			death_tint = Color(0.62, 0.35, 0.28)
+		elif enemy_type == "armored":
+			death_tint = Color(0.57, 0.64, 0.72)
+		_spawn_impact_effect(node.global_position + Vector3(0, 0.75, 0), death_tint, 1.15 if enemy_type == "siege_titan" else 0.9)
+		_spawn_debris_burst(node.global_position, death_tint, 10 if enemy_type == "siege_titan" else 6)
 	_discard_projectiles_for_target(node)
 	if is_instance_valid(node) and node.is_inside_tree():
 		node.get_parent().remove_child(node)
@@ -2286,6 +2362,7 @@ func _update_projectiles(delta: float) -> void:
 			_dispose_projectile(i)
 			var target_index := _find_enemy_index(target)
 			if target_index >= 0:
+				_spawn_impact_effect(aim, Color(1.0, 0.64, 0.25), 0.7)
 				var enemy_data: Dictionary = enemies[target_index]
 				enemy_data.hp = float(enemy_data.hp) - damage
 				enemies[target_index] = enemy_data
