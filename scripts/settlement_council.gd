@@ -52,6 +52,8 @@ const EVENT_DATA := {
 	"old_soldier":{"title":"THE OLD SOLDIER","description":"A veteran offers to train the garrison in exchange for a pension.","category":"military","weight":0.7,"choices":[{"title":"Hire the veteran","description":"Spend gold and food to improve the army's discipline.","cost":{"gold":8,"food":8},"gain":{},"morale":5,"stability":3,"army_bonus":0.05},{"title":"Thank him and decline","description":"Keep the treasury for equipment.","cost":{},"gain":{"iron":3},"morale":-1,"stability":0}]}
 }
 
+var rng := RandomNumberGenerator.new()
+var random_seed := 0
 var morale := 65.0
 var stability := 72.0
 var disease := 0.0
@@ -87,8 +89,13 @@ var lifetime_food_spent := 0
 var lifetime_events := 0
 var lifetime_policies := 0
 
-func _init() -> void:
-	randomize()
+func _init(seed_value: int = 0) -> void:
+	if seed_value != 0:
+		random_seed = seed_value
+		rng.seed = random_seed
+	else:
+		rng.randomize()
+		random_seed = int(rng.seed)
 
 func advance(delta: float, climate: WorldClimate, snapshot: Dictionary) -> Dictionary:
 	var result := {"event_id":"","policy_expired":false,"crisis_changed":false,"morale_changed":false}
@@ -135,7 +142,7 @@ func advance(delta: float, climate: WorldClimate, snapshot: Dictionary) -> Dicti
 	if event_cooldown <= 0.0 and str(snapshot.get("pending_event", "")).is_empty():
 		result.event_id = _choose_event(snapshot, climate)
 		if not str(result.event_id).is_empty():
-			event_cooldown = randf_range(88.0, 118.0)
+			event_cooldown = rng.randf_range(88.0, 118.0)
 			last_event_id = str(result.event_id)
 			lifetime_events += 1
 	return result
@@ -176,7 +183,7 @@ func _weighted_pick(ids: Array[String], weights: Array[float]) -> String:
 		total += maxf(0.0, weight)
 	if total <= 0.0:
 		return ""
-	var roll := randf() * total
+	var roll := rng.randf() * total
 	for index in range(ids.size()):
 		roll -= maxf(0.0, weights[index])
 		if roll <= 0.0:
@@ -680,6 +687,7 @@ func reset() -> void:
 
 func save_state() -> Dictionary:
 	return {
+		"random_seed":random_seed,
 		"morale":morale,
 		"stability":stability,
 		"disease":disease,
@@ -709,11 +717,15 @@ func save_state() -> Dictionary:
 	}
 
 func load_state(data: Dictionary) -> void:
+	random_seed = int(data.get("random_seed", random_seed))
+	if random_seed == 0:
+		random_seed = 10003
+	rng.seed = random_seed
 	morale = clampf(float(data.get("morale", 65.0)), 0.0, 100.0)
 	stability = clampf(float(data.get("stability", 72.0)), 0.0, 100.0)
 	disease = clampf(float(data.get("disease", 0.0)), 0.0, 100.0)
 	unrest = clampf(float(data.get("unrest", 0.0)), 0.0, 100.0)
-	event_cooldown = maxf(0.0, float(data.get("event_cooldown", 0.0)))
+	event_cooldown = maxf(0.0, float(data.get("event_cooldown", 55.0)))
 	active_policy = str(data.get("active_policy", "none"))
 	if not POLICY_DATA.has(active_policy):
 		active_policy = "none"
