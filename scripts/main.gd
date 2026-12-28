@@ -1017,57 +1017,67 @@ func _create_menu() -> void:
 	menu_root.process_mode = Node.PROCESS_MODE_ALWAYS
 	menu_layer.add_child(menu_root)
 	var shade := ColorRect.new()
-	shade.color = Color(0.025, 0.045, 0.05, 0.92)
+	shade.color = Color(0.018, 0.028, 0.03, 0.78)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_root.add_child(shade)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_root.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(430, 0)
-	center.add_child(panel)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 30)
-	margin.add_theme_constant_override("margin_right", 30)
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 28)
-	panel.add_child(margin)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
-	margin.add_child(column)
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(940, 570)
+	center.add_child(frame)
+	var frame_margin := MarginContainer.new()
+	frame_margin.add_theme_constant_override("margin_left", 24)
+	frame_margin.add_theme_constant_override("margin_right", 24)
+	frame_margin.add_theme_constant_override("margin_top", 22)
+	frame_margin.add_theme_constant_override("margin_bottom", 22)
+	frame.add_child(frame_margin)
+	var layout := HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 24)
+	frame_margin.add_child(layout)
 
+	var left_column := VBoxContainer.new()
+	left_column.custom_minimum_size = Vector2(390, 0)
+	left_column.add_theme_constant_override("separation", 10)
+	layout.add_child(left_column)
+	var crest := Label.new()
+	crest.text = "✥"
+	crest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crest.add_theme_font_size_override("font_size", 44)
+	crest.add_theme_color_override("font_color", Color(0.83, 0.65, 0.34))
+	left_column.add_child(crest)
 	menu_title = Label.new()
 	menu_title.text = "S U N D O W N   W A R D E N S"
 	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_title.add_theme_font_size_override("font_size", 25)
-	menu_title.add_theme_color_override("font_color", Color(0.86, 0.78, 0.57))
-	column.add_child(menu_title)
-
+	menu_title.add_theme_font_size_override("font_size", 23)
+	menu_title.add_theme_color_override("font_color", Color(0.91, 0.81, 0.59))
+	left_column.add_child(menu_title)
 	var subtitle := Label.new()
 	subtitle.text = "THE LAST LIGHT OF THE FRONTIER"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_font_size_override("font_size", 10)
 	subtitle.add_theme_color_override("font_color", Color(0.63, 0.69, 0.64))
-	column.add_child(subtitle)
+	left_column.add_child(subtitle)
+	left_column.add_child(HSeparator.new())
 
 	menu_buttons_box = VBoxContainer.new()
 	menu_buttons_box.add_theme_constant_override("separation", 8)
-	column.add_child(menu_buttons_box)
-	_menu_button(menu_buttons_box, "Continue", _menu_continue)
-	_menu_button(menu_buttons_box, "New settlement", _menu_new_game)
-	_menu_button(menu_buttons_box, "Load game", _menu_load)
-	_menu_button(menu_buttons_box, "Settings", _menu_settings)
-	_menu_button(menu_buttons_box, "Credits", _menu_credits)
-	_menu_button(menu_buttons_box, "Quit", _menu_quit)
+	left_column.add_child(menu_buttons_box)
+	_menu_button(menu_buttons_box, "CONTINUE SETTLEMENT", _menu_continue)
+	_menu_button(menu_buttons_box, "NEW SETTLEMENT", _menu_new_game)
+	_menu_button(menu_buttons_box, "LOAD GAME", _menu_load)
+	_menu_button(menu_buttons_box, "SETTINGS", _menu_settings)
+	_menu_button(menu_buttons_box, "CREDITS", _menu_credits)
+	_menu_button(menu_buttons_box, "QUIT TO DESKTOP", _menu_quit)
 
 	settings_box = VBoxContainer.new()
 	settings_box.visible = false
 	settings_box.add_theme_constant_override("separation", 8)
-	column.add_child(settings_box)
+	left_column.add_child(settings_box)
 	var settings_heading := Label.new()
-	settings_heading.text = "SETTINGS"
-	settings_heading.add_theme_font_size_override("font_size", 18)
+	settings_heading.text = "GAME SETTINGS"
+	settings_heading.add_theme_font_size_override("font_size", 17)
 	settings_box.add_child(settings_heading)
 	var volume_label := Label.new()
 	volume_label.text = "Master volume"
@@ -1094,21 +1104,70 @@ func _create_menu() -> void:
 	resolution_option.item_selected.connect(_set_resolution)
 	resolution_option.select(0)
 	settings_box.add_child(resolution_option)
-	_menu_button(settings_box, "Back", _menu_back_from_settings)
+	_menu_button(settings_box, "BACK", _menu_back_from_settings)
+
+	var right_column := VBoxContainer.new()
+	right_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_column.add_theme_constant_override("separation", 12)
+	layout.add_child(right_column)
+	var frontier_heading := Label.new()
+	frontier_heading.text = "THE FRONTIER IS NOT FORGOTTEN"
+	frontier_heading.add_theme_font_size_override("font_size", 17)
+	frontier_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
+	right_column.add_child(frontier_heading)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(0, 2)
+	divider.color = Color(0.48, 0.36, 0.22, 0.9)
+	right_column.add_child(divider)
+	var story := Label.new()
+	story.text = "Beyond the old stone wall, the dark is gathering. Rebuild the settlement, restore the watch, and hold the line until dawn."
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	story.add_theme_font_size_override("font_size", 15)
+	story.add_theme_color_override("font_color", Color(0.83, 0.84, 0.77))
+	right_column.add_child(story)
+	var feature_grid := GridContainer.new()
+	feature_grid.columns = 2
+	feature_grid.add_theme_constant_override("h_separation", 10)
+	feature_grid.add_theme_constant_override("v_separation", 10)
+	right_column.add_child(feature_grid)
+	for feature in [["⌂", "BUILD THE SETTLEMENT", "Gather resources and expand your economy."], ["♜", "FORTIFY THE WALL", "Raise towers, repair gates and defend breaches."], ["⚔", "COMMAND THE GARRISON", "Recruit troops and direct their movements."], ["✧", "RESEARCH", "Unlock permanent upgrades at the Academy."]]:
+		var feature_panel := PanelContainer.new()
+		feature_panel.custom_minimum_size = Vector2(205, 92)
+		feature_grid.add_child(feature_panel)
+		var feature_margin := MarginContainer.new()
+		feature_margin.add_theme_constant_override("margin_left", 9)
+		feature_margin.add_theme_constant_override("margin_right", 9)
+		feature_margin.add_theme_constant_override("margin_top", 7)
+		feature_margin.add_theme_constant_override("margin_bottom", 7)
+		feature_panel.add_child(feature_margin)
+		var feature_column := VBoxContainer.new()
+		feature_column.add_theme_constant_override("separation", 3)
+		feature_margin.add_child(feature_column)
+		var feature_title := Label.new()
+		feature_title.text = "%s  %s" % [feature[0], feature[1]]
+		feature_title.add_theme_font_size_override("font_size", 10)
+		feature_title.add_theme_color_override("font_color", Color(0.88, 0.75, 0.48))
+		feature_column.add_child(feature_title)
+		var feature_desc := Label.new()
+		feature_desc.text = feature[2]
+		feature_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		feature_desc.add_theme_font_size_override("font_size", 10)
+		feature_column.add_child(feature_desc)
 	credits_label = Label.new()
-	credits_label.text = "Sundown Wardens\\nOriginal indie strategy prototype\\nGodot 4.8\\nOriginal code and placeholder art"
-	credits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credits_label.text = "SUNDOWN WARDENS\n\nOriginal indie strategy game\nGodot 4.8\n\nDesign, code and world-building"
+	credits_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	credits_label.visible = false
-	column.add_child(credits_label)
+	right_column.add_child(credits_label)
 	credits_back_button = Button.new()
-	credits_back_button.text = "Back"
-	credits_back_button.custom_minimum_size = Vector2(330, 42)
+	credits_back_button.text = "BACK"
+	credits_back_button.custom_minimum_size = Vector2(150, 36)
 	credits_back_button.pressed.connect(_menu_back_from_credits)
 	credits_back_button.visible = false
-	column.add_child(credits_back_button)
+	right_column.add_child(credits_back_button)
 
 	menu_root.visible = true
 	hud_layer.visible = false
+
 
 func _menu_button(parent: Control, caption: String, callback: Callable) -> void:
 	var button := Button.new()
@@ -3070,7 +3129,7 @@ func _update_ui() -> void:
 		else:
 			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
 			objective_label.text = "📜 %d/%d  %s  %d/%d" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), campaign_objective_progress, int(current_objective.target)]
-	ui_label.text = "WOOD %d     STONE %d     GOLD %d     FOOD %d     IRON %d     |     BUILDINGS %d   ARMY %d   ENEMIES %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
+	ui_label.text = "🪵 %d    🪨 %d    🪙 %d    🍖 %d    ⚙ %d    │    ⌂ %d    ⚔ %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size()]
 	if technology_status_label != null:
 		var selected_technology := ""
 		if technology_option != null and technology_option.selected >= 0 and technology_option.selected < technology_option.item_count:
