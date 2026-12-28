@@ -508,30 +508,31 @@ func _create_ui() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 194)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	dock.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(column)
 	var heading := Label.new()
-	heading.text = "BUILD MENU"
+	heading.text = "🏗"
 	heading.add_theme_font_size_override("font_size", 16)
 	column.add_child(heading)
 	var category_label := Label.new()
-	category_label.text = "CONSTRUCTION"
-	category_label.add_theme_font_size_override("font_size", 13)
+	category_label.text = ""
+	category_label.visible = false
 	column.add_child(category_label)
 	build_category_row = HBoxContainer.new()
 	build_category_row.add_theme_constant_override("separation", 6)
 	column.add_child(build_category_row)
-	var category_names := ["DEFENSE", "ECONOMY", "MILITARY", "TRAPS"]
+	var category_names := ["🛡", "🏘", "⚔", "☠"]
+	var category_tooltips := ["Defense", "Economy", "Military", "Traps"]
 	for category_index in range(category_names.size()):
 		var category_button := Button.new()
 		category_button.text = category_names[category_index]
-		category_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		category_button.custom_minimum_size = Vector2(0, 34)
-		category_button.add_theme_font_size_override("font_size", 11)
+		category_button.tooltip_text = category_tooltips[category_index]
+		category_button.custom_minimum_size = Vector2(52, 34)
+		category_button.add_theme_font_size_override("font_size", 16)
 		category_button.pressed.connect(_on_build_category_selected.bind(category_index))
 		build_category_row.add_child(category_button)
 	build_category_option = OptionButton.new()
@@ -554,7 +555,7 @@ func _create_ui() -> void:
 	column.add_child(build_card_grid)
 	_on_build_category_selected(0)
 	var build_hint := Label.new()
-	build_hint.text = "Choose a building, then click the map to place it. Press Esc to cancel."
+	build_hint.text = "Select a card → place on map · Esc to cancel"
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	build_hint.add_theme_font_size_override("font_size", 12)
 	column.add_child(build_hint)
@@ -855,7 +856,6 @@ func _on_build_category_selected(index: int) -> void:
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.clip_text = true
 		card.text = "%s\n%s\n🪵%d  🪨%d  🪙%d" % [str(icon_map.get(key, "◆")), title, data.wood, data.stone, data.gold]
-		card.add_theme_font_size_override("font_size", 13)
 		card.add_theme_font_size_override("font_size", 14)
 		card.add_theme_color_override("font_color", Color(0.91, 0.87, 0.74))
 		card.tooltip_text = "%s\nCost: %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold]
