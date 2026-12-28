@@ -6,6 +6,9 @@ const WORLD_HALF := GRID_SIZE * CELL_SIZE * 0.5
 const MIN_ZOOM := 12.0
 const MAX_ZOOM := 42.0
 const SAVE_PATH := "user://sundown_wardens_save.json"
+const WALL_GRID_X := 16
+const GATE_GRID_Y := 16
+const GATE_MAX_HP := 450.0
 
 const BUILDINGS := {
 	"watchtower": {"title": "Watchtower", "wood": 30, "stone": 15, "gold": 0, "kind": "defense"},
@@ -70,10 +73,14 @@ var generated_route: Array[Vector3] = []
 var route_visuals: Array[Node3D] = []
 var route_seed := 0
 var enemy_animation_time := 0.0
+var gate_hp := GATE_MAX_HP
+var gate_node: Node3D
+var gate_health_label: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_create_world()
+	_create_siege_wall()
 	_create_camera()
 	_create_lighting()
 	_create_ui()
@@ -94,6 +101,9 @@ func _create_world() -> void:
 	ground_material.roughness = 1.0
 	ground.material_override = ground_material
 	add_child(ground)
+	_add_terrain_zone(Vector2(30.0, GRID_SIZE * CELL_SIZE), Vector3(-17.0, -0.045, 0.0), Color(0.20, 0.27, 0.21))
+	_add_terrain_zone(Vector2(4.0, GRID_SIZE * CELL_SIZE), Vector3(0.0, -0.044, 0.0), Color(0.31, 0.30, 0.25))
+	_add_terrain_zone(Vector2(30.0, GRID_SIZE * CELL_SIZE), Vector3(17.0, -0.045, 0.0), Color(0.29, 0.22, 0.18))
 
 	var lines := ImmediateMesh.new()
 	lines.surface_begin(Mesh.PRIMITIVE_LINES, _make_unshaded(Color(0.31, 0.39, 0.34)))
@@ -117,6 +127,62 @@ func _create_world() -> void:
 	border_mat.albedo_color = Color(0.09, 0.12, 0.11)
 	border.material_override = border_mat
 	add_child(border)
+
+func _add_terrain_zone(zone_size: Vector2, zone_position: Vector3, color: Color) -> void:
+	var zone := MeshInstance3D.new()
+	var zone_mesh := PlaneMesh.new()
+	zone_mesh.size = zone_size
+	zone.mesh = zone_mesh
+	zone.position = zone_position
+	var zone_material := StandardMaterial3D.new()
+	zone_material.albedo_color = color
+	zone_material.roughness = 1.0
+	zone.material_override = zone_material
+	add_child(zone)
+
+func _create_siege_wall() -> void:
+	for grid_y in range(GRID_SIZE):
+		if grid_y == GATE_GRID_Y - 1 or grid_y == GATE_GRID_Y:
+			continue
+		var segment := MeshInstance3D.new()
+		var segment_mesh := BoxMesh.new()
+		segment_mesh.size = Vector3(1.7, 2.5, 1.85)
+		segment.mesh = segment_mesh
+		segment.position = _cell_center(Vector2i(WALL_GRID_X, grid_y)) + Vector3(0.0, 1.25, 0.0)
+		var segment_material := StandardMaterial3D.new()
+		segment_material.albedo_color = Color(0.43, 0.43, 0.39)
+		segment.material_override = segment_material
+		add_child(segment)
+	_refresh_gate_visual()
+
+func _refresh_gate_visual() -> void:
+	if gate_hp <= 0.0:
+		if is_instance_valid(gate_node):
+			gate_node.queue_free()
+		gate_node = null
+		return
+	if is_instance_valid(gate_node):
+		return
+	gate_node = Node3D.new()
+	gate_node.name = "MainGate"
+	var gate_material := StandardMaterial3D.new()
+	gate_material.albedo_color = Color(0.30, 0.19, 0.12)
+	var left_door := MeshInstance3D.new()
+	var door_mesh := BoxMesh.new()
+	door_mesh.size = Vector3(1.35, 2.15, 1.55)
+	left_door.mesh = door_mesh
+	left_door.position = Vector3(0.0, 1.08, -0.82)
+	left_door.material_override = gate_material
+	gate_node.add_child(left_door)
+	var right_door := MeshInstance3D.new()
+	var right_mesh := BoxMesh.new()
+	right_mesh.size = Vector3(1.35, 2.15, 1.55)
+	right_door.mesh = right_mesh
+	right_door.position = Vector3(0.0, 1.08, 0.82)
+	right_door.material_override = gate_material
+	gate_node.add_child(right_door)
+	gate_node.position = _cell_center(Vector2i(WALL_GRID_X, GATE_GRID_Y))
+	add_child(gate_node)
 
 func _make_unshaded(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -237,6 +303,15 @@ func _create_ui() -> void:
 	combat_label = Label.new()
 	combat_label.text = "Wave 0 • Core: 100 HP"
 	combat_row.add_child(combat_label)
+	var siege_row := HBoxContainer.new()
+	column.add_child(siege_row)
+	gate_health_label = Label.new()
+	gate_health_label.text = "Main gate: 450 / 450 HP"
+	siege_row.add_child(gate_health_label)
+	var repair_gate_button := Button.new()
+	repair_gate_button.text = "Repair gate (30W / 25S)"
+	repair_gate_button.pressed.connect(_repair_gate)
+	siege_row.add_child(repair_gate_button)
 	var speed_row := HBoxContainer.new()
 	column.add_child(speed_row)
 	var speed_caption := Label.new()
@@ -414,6 +489,8 @@ func _menu_new_game() -> void:
 	game_speed = 1.0
 	if speed_label != null: speed_label.text = "Current: x1"
 	_clear_route_visuals()
+	gate_hp = GATE_MAX_HP
+	_refresh_gate_visual()
 	_generate_random_route()
 	resources = {"wood": 120, "stone": 90, "gold": 35}
 	core_health = 100
@@ -514,7 +591,7 @@ func _create_core() -> void:
 	roof_mat.albedo_color = Color(0.28, 0.16, 0.13)
 	roof.material_override = roof_mat
 	core_node.add_child(roof)
-	core_node.position = Vector3.ZERO
+	core_node.position = Vector3(-22.0, 0.0, 0.0)
 	add_child(core_node)
 
 func _start_wave() -> void:
@@ -699,8 +776,8 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 	route_seed = seed_value
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var start := Vector2i(0, rng.randi_range(2, GRID_SIZE - 3))
-	var goal := Vector2i(GRID_SIZE / 2, GRID_SIZE / 2)
+	var start := Vector2i(GRID_SIZE - 1, rng.randi_range(2, GRID_SIZE - 3))
+	var goal := Vector2i(5, GATE_GRID_Y)
 	var route_ids: Array[Vector2i] = []
 	for attempt in range(24):
 		var astar := AStarGrid2D.new()
@@ -717,16 +794,20 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 					continue
 				if rng.randf() < 0.105:
 					astar.set_point_solid(cell, true)
+		for wall_y in range(GRID_SIZE):
+			astar.set_point_solid(Vector2i(WALL_GRID_X, wall_y), true)
+		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y - 1), false)
+		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y), false)
 		var candidate := astar.get_id_path(start, goal)
 		if candidate.size() >= 18:
 			for id in candidate:
 				route_ids.append(id)
 			break
 	if route_ids.is_empty():
-		for x in range(start.x, goal.x + 1):
-			route_ids.append(Vector2i(x, start.y))
-		for y in range(mini(start.y, goal.y), maxi(start.y, goal.y) + 1):
-			route_ids.append(Vector2i(goal.x, y))
+		for y in range(start.y, GATE_GRID_Y + 1 if start.y <= GATE_GRID_Y else GATE_GRID_Y - 1, 1 if start.y <= GATE_GRID_Y else -1):
+			route_ids.append(Vector2i(start.x, y))
+		for x in range(start.x - 1, goal.x - 1, -1):
+			route_ids.append(Vector2i(x, GATE_GRID_Y))
 	generated_route.clear()
 	for id in route_ids:
 		generated_route.append(_cell_center(id))
@@ -784,6 +865,16 @@ func _update_enemies(delta: float) -> void:
 		var hp_ratio := clampf(float(enemy_data.hp) / float(enemy_data.max_hp), 0.0, 1.0)
 		hp_bar.scale.x = maxf(0.02, hp_ratio)
 		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
+		if gate_hp > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z) <= 2.8:
+			var previous_gate_hp := gate_hp
+			gate_hp = maxf(0.0, gate_hp - 18.0 * delta)
+			if gate_hp <= 0.0:
+				_refresh_gate_visual()
+				status_label.text = "The main gate has fallen! The breach is open."
+			if int(previous_gate_hp) != int(gate_hp):
+				_update_ui()
+			enemies[i] = enemy_data
+			continue
 		if path_index >= path.size():
 			_damage_core(10 + wave_number * 2)
 			_remove_enemy(i)
@@ -796,6 +887,20 @@ func _update_enemies(delta: float) -> void:
 		else:
 			enemy_node.position += offset.normalized() * float(enemy_data.speed) * delta
 
+
+func _repair_gate() -> void:
+	if gate_hp >= GATE_MAX_HP:
+		status_label.text = "The main gate is already fully repaired."
+		return
+	if int(resources.wood) < 30 or int(resources.stone) < 25:
+		status_label.text = "Gate repair requires 30 wood and 25 stone."
+		return
+	resources.wood -= 30
+	resources.stone -= 25
+	gate_hp = minf(GATE_MAX_HP, gate_hp + 180.0)
+	_refresh_gate_visual()
+	status_label.text = "Main gate repaired to %d HP." % int(gate_hp)
+	_update_ui()
 
 func _damage_core(amount: int) -> void:
 	core_health = maxi(0, core_health - amount)
@@ -1009,7 +1114,7 @@ func _cell_center(cell: Vector2i) -> Vector3:
 	return Vector3(-WORLD_HALF + (float(cell.x) + 0.5) * CELL_SIZE, 0.0, -WORLD_HALF + (float(cell.y) + 0.5) * CELL_SIZE)
 
 func _is_cell_valid(cell: Vector2i) -> bool:
-	return cell.x >= 0 and cell.y >= 0 and cell.x < GRID_SIZE and cell.y < GRID_SIZE and not placed_cells.has(cell)
+	return cell.x >= 0 and cell.y >= 0 and cell.x < WALL_GRID_X - 1 and cell.y < GRID_SIZE and not placed_cells.has(cell)
 
 func _update_ghost() -> void:
 	var hit = _get_mouse_ground_position()
@@ -1176,7 +1281,7 @@ func _save_game() -> void:
 	var saved_buildings: Array[Dictionary] = []
 	for entry in buildings:
 		saved_buildings.append({"type": entry.type, "cell_x": entry.cell_x, "cell_y": entry.cell_y, "level": entry.level})
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed}
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -1199,6 +1304,8 @@ func _load_game() -> void:
 		status_label.text = "Save file is invalid."
 		return
 	_clear_route_visuals()
+	gate_hp = clampf(float(parsed.get("gate_hp", GATE_MAX_HP)), 0.0, GATE_MAX_HP)
+	_refresh_gate_visual()
 	route_seed = int(parsed.get("route_seed", 0))
 	if route_seed != 0:
 		_generate_random_route_from_seed(route_seed)
@@ -1270,6 +1377,8 @@ func _update_ui() -> void:
 	ui_label.text = "SUNDOWN WARDENS\nWood: %d   Stone: %d   Gold: %d\nBuildings: %d   Enemies: %d" % [resources.wood, resources.stone, resources.gold, buildings.size(), enemies.size()]
 	if combat_label != null:
 		combat_label.text = "Wave %d • Core: %d HP" % [wave_number, core_health]
+	if gate_health_label != null:
+		gate_health_label.text = "Main gate: %d / %d HP" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
 	if selected_index >= 0 and selected_index < buildings.size():
 		var entry: Dictionary = buildings[selected_index]
 		selection_label.text = "Selected: %s  •  Level %d/3" % [BUILDINGS[entry.type].title, entry.level]
