@@ -100,6 +100,10 @@ var recruit_card_grid: GridContainer
 var research_panel: VBoxContainer
 var research_toggle_button: Button
 var active_build_category := 0
+var hud_build_panel: Control
+var hud_army_panel: Control
+var hud_academy_panel: Control
+var hud_siege_panel: Control
 var recruit_option: OptionButton
 var soldiers: Array[Dictionary] = []
 var soldier_cooldowns: Dictionary = {}
@@ -477,100 +481,122 @@ func _create_ui() -> void:
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui_root)
 	_apply_strategy_ui_theme(ui_root)
-	var resource_panel := PanelContainer.new()
-	resource_panel.anchor_left = 0.5
-	resource_panel.anchor_right = 0.5
-	resource_panel.offset_left = -520
-	resource_panel.offset_right = 520
-	resource_panel.offset_top = 10
-	resource_panel.offset_bottom = 72
-	ui_root.add_child(resource_panel)
-	var resource_margin := MarginContainer.new()
-	resource_margin.add_theme_constant_override("margin_left", 12)
-	resource_margin.add_theme_constant_override("margin_right", 12)
-	resource_margin.add_theme_constant_override("margin_top", 5)
-	resource_margin.add_theme_constant_override("margin_bottom", 5)
-	resource_panel.add_child(resource_margin)
+
+	# TOP RESOURCE / COMMAND BAR
+	var top_bar := PanelContainer.new()
+	top_bar.anchor_left = 0.015
+	top_bar.anchor_right = 0.985
+	top_bar.offset_top = 10
+	top_bar.offset_bottom = 76
+	ui_root.add_child(top_bar)
+	var top_margin := MarginContainer.new()
+	top_margin.add_theme_constant_override("margin_left", 16)
+	top_margin.add_theme_constant_override("margin_right", 12)
+	top_margin.add_theme_constant_override("margin_top", 6)
+	top_margin.add_theme_constant_override("margin_bottom", 6)
+	top_bar.add_child(top_margin)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 14)
+	top_margin.add_child(top_row)
+	var title_stack := VBoxContainer.new()
+	title_stack.custom_minimum_size = Vector2(178, 0)
+	title_stack.add_theme_constant_override("separation", 0)
+	top_row.add_child(title_stack)
+	var game_title := Label.new()
+	game_title.text = "SUNDOWN WARDENS"
+	game_title.add_theme_font_size_override("font_size", 15)
+	game_title.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
+	title_stack.add_child(game_title)
+	var game_subtitle := Label.new()
+	game_subtitle.text = "FRONTIER COMMAND"
+	game_subtitle.add_theme_font_size_override("font_size", 9)
+	game_subtitle.add_theme_color_override("font_color", Color(0.61, 0.67, 0.61))
+	title_stack.add_child(game_subtitle)
+	var top_separator := VSeparator.new()
+	top_row.add_child(top_separator)
 	ui_label = Label.new()
-	ui_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_label.add_theme_font_size_override("font_size", 15)
-	resource_margin.add_child(ui_label)
-	var dock := PanelContainer.new()
-	dock.anchor_left = 0.02
-	dock.anchor_right = 0.98
-	dock.anchor_top = 1.0
-	dock.anchor_bottom = 1.0
-	dock.offset_left = 0
-	dock.offset_right = 0
-	dock.offset_top = -224
-	dock.offset_bottom = -10
-	dock.custom_minimum_size = Vector2(0, 0)
-	ui_root.add_child(dock)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 194)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	dock.add_child(scroll)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 7)
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(column)
-	var heading := Label.new()
-	heading.text = "🏗"
-	heading.add_theme_font_size_override("font_size", 16)
-	column.add_child(heading)
-	var category_label := Label.new()
-	category_label.text = ""
-	category_label.visible = false
-	column.add_child(category_label)
-	build_category_row = HBoxContainer.new()
-	build_category_row.add_theme_constant_override("separation", 6)
-	column.add_child(build_category_row)
-	var category_names := ["🛡", "🏘", "⚔", "☠"]
-	var category_tooltips := ["Defense", "Economy", "Military", "Traps"]
-	for category_index in range(category_names.size()):
-		var category_button := Button.new()
-		category_button.text = category_names[category_index]
-		category_button.tooltip_text = category_tooltips[category_index]
-		category_button.custom_minimum_size = Vector2(52, 34)
-		category_button.add_theme_font_size_override("font_size", 16)
-		category_button.pressed.connect(_on_build_category_selected.bind(category_index))
-		build_category_row.add_child(category_button)
-	build_category_option = OptionButton.new()
-	build_category_option.add_item("Defenses & Towers", 0)
-	build_category_option.add_item("Economy & Industry", 1)
-	build_category_option.add_item("Military", 2)
-	build_category_option.add_item("Traps & Obstacles", 3)
-	build_category_option.item_selected.connect(_on_build_category_selected)
-	build_category_option.visible = false
-	column.add_child(build_category_option)
-	build_option = OptionButton.new()
-	build_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	build_option.item_selected.connect(_on_build_option_selected)
-	build_option.visible = false
-	column.add_child(build_option)
-	build_card_grid = GridContainer.new()
-	build_card_grid.columns = 7
-	build_card_grid.add_theme_constant_override("h_separation", 8)
-	build_card_grid.add_theme_constant_override("v_separation", 8)
-	column.add_child(build_card_grid)
-	_on_build_category_selected(0)
-	var build_hint := Label.new()
-	build_hint.text = "Select a card → place on map · Esc to cancel"
-	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	build_hint.add_theme_font_size_override("font_size", 12)
-	column.add_child(build_hint)
+	ui_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ui_label.add_theme_font_size_override("font_size", 14)
+	ui_label.add_theme_color_override("font_color", Color(0.91, 0.88, 0.77))
+	top_row.add_child(ui_label)
+	var command_stack := VBoxContainer.new()
+	command_stack.add_theme_constant_override("separation", 2)
+	top_row.add_child(command_stack)
+	combat_label = Label.new()
+	combat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	combat_label.add_theme_font_size_override("font_size", 12)
+	combat_label.add_theme_color_override("font_color", Color(0.91, 0.69, 0.42))
+	command_stack.add_child(combat_label)
+	var command_row := HBoxContainer.new()
+	command_row.add_theme_constant_override("separation", 4)
+	command_stack.add_child(command_row)
+	for speed_value in [1.0, 2.0, 3.0]:
+		var speed_button := Button.new()
+		speed_button.text = "Ⅱ" if speed_value == 1.0 else "×%d" % int(speed_value)
+		speed_button.custom_minimum_size = Vector2(38, 30)
+		speed_button.tooltip_text = "Game speed ×%d" % int(speed_value)
+		speed_button.pressed.connect(_set_game_speed.bind(speed_value))
+		command_row.add_child(speed_button)
+	var pause_button := Button.new()
+	pause_button.text = "Ⅱ"
+	pause_button.custom_minimum_size = Vector2(38, 30)
+	pause_button.tooltip_text = "Pause / main menu (Esc)"
+	pause_button.pressed.connect(_show_menu.bind("PAUSED", true))
+	command_row.add_child(pause_button)
+	var save_button := Button.new()
+	save_button.text = "↧"
+	save_button.custom_minimum_size = Vector2(34, 30)
+	save_button.tooltip_text = "Save settlement"
+	save_button.pressed.connect(_save_game)
+	command_row.add_child(save_button)
+	var load_button := Button.new()
+	load_button.text = "↥"
+	load_button.custom_minimum_size = Vector2(34, 30)
+	load_button.tooltip_text = "Load settlement"
+	load_button.pressed.connect(_load_game)
+	command_row.add_child(load_button)
+
+	# LEFT COMMAND / INSPECTION PANEL
+	var side_panel := PanelContainer.new()
+	side_panel.anchor_left = 0.015
+	side_panel.anchor_top = 0.5
+	side_panel.anchor_bottom = 1.0
+	side_panel.offset_top = -184
+	side_panel.offset_bottom = -246
+	side_panel.custom_minimum_size = Vector2(268, 0)
+	ui_root.add_child(side_panel)
+	var side_scroll := ScrollContainer.new()
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	side_panel.add_child(side_scroll)
+	var side_column := VBoxContainer.new()
+	side_column.custom_minimum_size = Vector2(248, 0)
+	side_column.add_theme_constant_override("separation", 6)
+	side_scroll.add_child(side_column)
+	var settlement_heading := Label.new()
+	settlement_heading.text = "SETTLEMENT OVERVIEW"
+	settlement_heading.add_theme_font_size_override("font_size", 13)
+	settlement_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
+	side_column.add_child(settlement_heading)
 	population_label = Label.new()
-	population_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	population_label.add_theme_font_size_override("font_size", 12)
-	column.add_child(population_label)
+	side_column.add_child(population_label)
+	army_label = Label.new()
+	army_label.add_theme_font_size_override("font_size", 12)
+	side_column.add_child(army_label)
+	objective_label = Label.new()
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	objective_label.add_theme_font_size_override("font_size", 11)
+	objective_label.add_theme_color_override("font_color", Color(0.92, 0.82, 0.55))
+	side_column.add_child(objective_label)
 	settlement_event_label = Label.new()
 	settlement_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settlement_event_label.add_theme_color_override("font_color", Color(0.91, 0.77, 0.48))
 	settlement_event_label.visible = false
-	column.add_child(settlement_event_label)
+	side_column.add_child(settlement_event_label)
 	var event_choices := HBoxContainer.new()
-	column.add_child(event_choices)
+	side_column.add_child(event_choices)
 	settlement_event_button_a = Button.new()
 	settlement_event_button_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settlement_event_button_a.visible = false
@@ -581,111 +607,174 @@ func _create_ui() -> void:
 	settlement_event_button_b.visible = false
 	settlement_event_button_b.pressed.connect(_resolve_settlement_event.bind(1))
 	event_choices.add_child(settlement_event_button_b)
-	objective_label = Label.new()
-	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	objective_label.add_theme_font_size_override("font_size", 12)
-	objective_label.add_theme_color_override("font_color", Color(0.92, 0.82, 0.55))
-	column.add_child(objective_label)
-	column.add_child(HSeparator.new())
+	side_column.add_child(HSeparator.new())
+	var selection_heading := Label.new()
+	selection_heading.text = "SELECTED OBJECT"
+	selection_heading.add_theme_font_size_override("font_size", 12)
+	selection_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
+	side_column.add_child(selection_heading)
 	selection_label = Label.new()
-	selection_label.text = "No building selected"
-	column.add_child(selection_label)
+	selection_label.text = "No building or army selected"
+	selection_label.add_theme_font_size_override("font_size", 12)
+	side_column.add_child(selection_label)
 	building_info_label = Label.new()
-	building_info_label.text = "Select a structure on the map to inspect it."
+	building_info_label.text = "Select a structure or soldier on the battlefield."
 	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	building_info_label.add_theme_font_size_override("font_size", 12)
-	column.add_child(building_info_label)
-	var actions := HBoxContainer.new()
-	column.add_child(actions)
+	building_info_label.add_theme_font_size_override("font_size", 11)
+	side_column.add_child(building_info_label)
+	var selection_actions := HBoxContainer.new()
+	side_column.add_child(selection_actions)
 	var upgrade_button := Button.new()
-	upgrade_button.text = "Upgrade"
+	upgrade_button.text = "UPGRADE"
 	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	upgrade_button.pressed.connect(_upgrade_selected)
-	actions.add_child(upgrade_button)
+	selection_actions.add_child(upgrade_button)
 	var sell_button := Button.new()
-	sell_button.text = "Sell"
+	sell_button.text = "SELL"
 	sell_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell_button.pressed.connect(_sell_selected)
-	actions.add_child(sell_button)
+	selection_actions.add_child(sell_button)
 	var cancel_button := Button.new()
-	cancel_button.text = "Cancel"
+	cancel_button.text = "CANCEL"
+	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_button.pressed.connect(_cancel_build)
-	actions.add_child(cancel_button)
-	column.add_child(HSeparator.new())
-	var army_heading := Label.new()
-	army_heading.text = "⚔  GARRISON"
-	army_heading.add_theme_font_size_override("font_size", 14)
-	column.add_child(army_heading)
-	army_label = Label.new()
-	column.add_child(army_label)
+	selection_actions.add_child(cancel_button)
+	side_column.add_child(HSeparator.new())
+	status_label = Label.new()
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.add_theme_font_size_override("font_size", 11)
+	status_label.add_theme_color_override("font_color", Color(0.88, 0.82, 0.68))
+	side_column.add_child(status_label)
+	hint_label = Label.new()
+	hint_label.text = "WASD: camera  •  Wheel: zoom\nClick: select / place  •  Esc: cancel"
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.add_theme_font_size_override("font_size", 10)
+	hint_label.add_theme_color_override("font_color", Color(0.63, 0.68, 0.62))
+	side_column.add_child(hint_label)
+
+	# BOTTOM COMMAND DECK — BUILD / ARMY / RESEARCH / SIEGE
+	var dock := PanelContainer.new()
+	dock.anchor_left = 0.30
+	dock.anchor_right = 0.985
+	dock.anchor_top = 1.0
+	dock.anchor_bottom = 1.0
+	dock.offset_top = -224
+	dock.offset_bottom = -10
+	ui_root.add_child(dock)
+	var dock_margin := MarginContainer.new()
+	dock_margin.add_theme_constant_override("margin_left", 10)
+	dock_margin.add_theme_constant_override("margin_right", 10)
+	dock_margin.add_theme_constant_override("margin_top", 7)
+	dock_margin.add_theme_constant_override("margin_bottom", 7)
+	dock.add_child(dock_margin)
+	var dock_column := VBoxContainer.new()
+	dock_column.add_theme_constant_override("separation", 7)
+	dock_margin.add_child(dock_column)
+	var main_tabs := HBoxContainer.new()
+	main_tabs.add_theme_constant_override("separation", 6)
+	dock_column.add_child(main_tabs)
+	var tab_specs := [["BUILD", "⌂"], ["ARMY", "⚔"], ["ACADEMY", "✧"], ["SIEGE", "🛡"]]
+	for tab_spec in tab_specs:
+		var tab_button := Button.new()
+		tab_button.text = "%s   %s" % [tab_spec[1], tab_spec[0]]
+		tab_button.custom_minimum_size = Vector2(116, 34)
+		tab_button.pressed.connect(_show_hud_tab.bind(str(tab_spec[0])))
+		main_tabs.add_child(tab_button)
+	var page_host := Control.new()
+	page_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dock_column.add_child(page_host)
+
+	hud_build_panel = VBoxContainer.new()
+	hud_build_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_build_panel.add_theme_constant_override("separation", 5)
+	page_host.add_child(hud_build_panel)
+	build_category_row = HBoxContainer.new()
+	build_category_row.add_theme_constant_override("separation", 6)
+	hud_build_panel.add_child(build_category_row)
+	var category_names := ["🛡  DEFENSE", "⌂  SETTLEMENT", "⚔  MILITARY", "☠  TRAPS"]
+	var category_tooltips := ["Defensive towers and wall structures", "Economy, industry and housing", "Military buildings", "Traps and obstacles"]
+	for category_index in range(category_names.size()):
+		var category_button := Button.new()
+		category_button.text = category_names[category_index]
+		category_button.tooltip_text = category_tooltips[category_index]
+		category_button.custom_minimum_size = Vector2(116, 30)
+		category_button.pressed.connect(_on_build_category_selected.bind(category_index))
+		build_category_row.add_child(category_button)
+	build_category_option = OptionButton.new()
+	build_category_option.add_item("Defenses & Towers", 0)
+	build_category_option.add_item("Economy & Industry", 1)
+	build_category_option.add_item("Military", 2)
+	build_category_option.add_item("Traps & Obstacles", 3)
+	build_category_option.item_selected.connect(_on_build_category_selected)
+	build_category_option.visible = false
+	hud_build_panel.add_child(build_category_option)
+	build_option = OptionButton.new()
+	build_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	build_option.item_selected.connect(_on_build_option_selected)
+	build_option.visible = false
+	hud_build_panel.add_child(build_option)
+	build_card_grid = GridContainer.new()
+	build_card_grid.columns = 7
+	build_card_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	build_card_grid.add_theme_constant_override("h_separation", 7)
+	build_card_grid.add_theme_constant_override("v_separation", 5)
+	hud_build_panel.add_child(build_card_grid)
+	_on_build_category_selected(0)
+
+	hud_army_panel = VBoxContainer.new()
+	hud_army_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_army_panel.visible = false
+	hud_army_panel.add_theme_constant_override("separation", 5)
+	page_host.add_child(hud_army_panel)
+	var army_page_heading := Label.new()
+	army_page_heading.text = "RECRUITMENT   •   Build a Barracks to raise troops"
+	army_page_heading.add_theme_font_size_override("font_size", 11)
+	hud_army_panel.add_child(army_page_heading)
 	recruit_option = OptionButton.new()
 	recruit_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	recruit_option.visible = false
-	column.add_child(recruit_option)
+	hud_army_panel.add_child(recruit_option)
 	recruit_card_grid = GridContainer.new()
 	recruit_card_grid.columns = 6
-	recruit_card_grid.add_theme_constant_override("h_separation", 6)
-	recruit_card_grid.add_theme_constant_override("v_separation", 6)
-	column.add_child(recruit_card_grid)
+	recruit_card_grid.add_theme_constant_override("h_separation", 7)
+	recruit_card_grid.add_theme_constant_override("v_separation", 5)
+	hud_army_panel.add_child(recruit_card_grid)
 	var unit_icons := {"swordsman":"⚔", "archer":"🏹", "spearman":"🔱", "knight":"🛡", "crossbow":"弩", "guardian":"♜"}
 	for unit_key in UNIT_DATA.keys():
 		var unit_cost: Dictionary = UNIT_DATA[unit_key]
 		recruit_option.add_item(str(unit_cost.title), recruit_option.item_count)
 		recruit_option.set_item_metadata(recruit_option.item_count - 1, str(unit_key))
 		var unit_card := Button.new()
-		unit_card.custom_minimum_size = Vector2(92, 82)
+		unit_card.custom_minimum_size = Vector2(104, 76)
 		unit_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		unit_card.text = "%s\n%s\n🍖%d  ⚙%d  🪙%d" % [str(unit_icons.get(unit_key, "⚔")), str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
 		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
-		unit_card.add_theme_font_size_override("font_size", 13)
+		unit_card.add_theme_font_size_override("font_size", 12)
 		unit_card.pressed.connect(_on_recruit_card_pressed.bind(recruit_option.item_count - 1))
 		recruit_card_grid.add_child(unit_card)
-	var recruit_button := Button.new()
-	recruit_button.text = "＋  RECRUIT"
-	recruit_button.pressed.connect(_recruit_selected_unit)
-	column.add_child(recruit_button)
 	army_order_label = Label.new()
-	army_order_label.text = "Select soldiers, then right-click a destination to move or attack-move."
-	army_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	army_order_label.add_theme_font_size_override("font_size", 12)
-	column.add_child(army_order_label)
-	var priority_heading := Label.new()
-	priority_heading.text = "TOWER TARGET PRIORITY"
-	column.add_child(priority_heading)
-	tower_priority_option = OptionButton.new()
-	for priority in ["closest", "strongest", "weakest", "fastest", "siege"]:
-		tower_priority_option.add_item(priority.capitalize())
-	tower_priority_option.item_selected.connect(_on_tower_priority_selected)
-	column.add_child(tower_priority_option)
-	var reward_heading := Label.new()
-	reward_heading.text = "BATTLE REWARD"
-	column.add_child(reward_heading)
-	reward_option = OptionButton.new()
-	reward_option.add_item("Ember Runes — +15% tower damage")
-	reward_option.add_item("Warden Oath — +20% army damage")
-	reward_option.add_item("Supply Charter — +10% resource income")
-	reward_option.visible = false
-	column.add_child(reward_option)
-	reward_button = Button.new()
-	reward_button.text = "Claim battle reward"
-	reward_button.visible = false
-	reward_button.pressed.connect(_claim_battle_reward)
-	column.add_child(reward_button)
-	column.add_child(HSeparator.new())
+	army_order_label.text = "Select troops on the field. Right-click to move or attack-move."
+	army_order_label.add_theme_font_size_override("font_size", 10)
+	hud_army_panel.add_child(army_order_label)
+
+	hud_academy_panel = VBoxContainer.new()
+	hud_academy_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_academy_panel.visible = false
+	hud_academy_panel.add_theme_constant_override("separation", 6)
+	page_host.add_child(hud_academy_panel)
+	var academy_heading := Label.new()
+	academy_heading.text = "WARDEN ACADEMY   •   Research permanent settlement upgrades"
+	academy_heading.add_theme_font_size_override("font_size", 12)
+	hud_academy_panel.add_child(academy_heading)
 	research_toggle_button = Button.new()
-	research_toggle_button.text = "🔬"
-	research_toggle_button.custom_minimum_size = Vector2(54, 42)
-	research_toggle_button.tooltip_text = "Warden Academy / Research"
+	research_toggle_button.text = "SHOW / HIDE RESEARCH DETAILS"
+	research_toggle_button.custom_minimum_size = Vector2(180, 30)
 	research_toggle_button.pressed.connect(_toggle_research_panel)
-	column.add_child(research_toggle_button)
+	hud_academy_panel.add_child(research_toggle_button)
 	research_panel = VBoxContainer.new()
-	research_panel.visible = false
 	research_panel.add_theme_constant_override("separation", 5)
-	column.add_child(research_panel)
-	var research_heading := Label.new()
-	research_heading.text = "🔬  ACADEMY"
-	research_heading.add_theme_font_size_override("font_size", 14)
-	research_panel.add_child(research_heading)
+	hud_academy_panel.add_child(research_panel)
 	technology_option = OptionButton.new()
 	technology_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for technology_id in technology_system.get_ids():
@@ -694,81 +783,93 @@ func _create_ui() -> void:
 		technology_option.set_item_metadata(technology_option.item_count - 1, technology_id)
 	research_panel.add_child(technology_option)
 	var research_button := Button.new()
-	research_button.text = "＋  RESEARCH"
+	research_button.text = "BEGIN RESEARCH"
+	research_button.custom_minimum_size = Vector2(160, 30)
 	research_button.pressed.connect(_research_selected_technology)
 	research_panel.add_child(research_button)
 	technology_status_label = Label.new()
 	technology_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	technology_status_label.add_theme_font_size_override("font_size", 10)
 	research_panel.add_child(technology_status_label)
-	column.add_child(HSeparator.new())
-	var siege_heading := Label.new()
-	siege_heading.text = "SIEGE COMMAND"
-	siege_heading.add_theme_font_size_override("font_size", 16)
-	column.add_child(siege_heading)
-	combat_label = Label.new()
-	column.add_child(combat_label)
+
+	hud_siege_panel = VBoxContainer.new()
+	hud_siege_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_siege_panel.visible = false
+	hud_siege_panel.add_theme_constant_override("separation", 5)
+	page_host.add_child(hud_siege_panel)
+	var siege_top_row := HBoxContainer.new()
+	siege_top_row.add_theme_constant_override("separation", 8)
+	hud_siege_panel.add_child(siege_top_row)
 	var wave_button := Button.new()
-	wave_button.text = "Start next wave"
+	wave_button.text = "⚔  START NEXT WAVE"
+	wave_button.custom_minimum_size = Vector2(170, 34)
 	wave_button.pressed.connect(_start_wave)
-	column.add_child(wave_button)
+	siege_top_row.add_child(wave_button)
+	var priority_caption := Label.new()
+	priority_caption.text = "Tower target:"
+	priority_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	siege_top_row.add_child(priority_caption)
+	tower_priority_option = OptionButton.new()
+	for priority in ["closest", "strongest", "weakest", "fastest", "siege"]:
+		tower_priority_option.add_item(priority.capitalize())
+	tower_priority_option.item_selected.connect(_on_tower_priority_selected)
+	siege_top_row.add_child(tower_priority_option)
+	reward_option = OptionButton.new()
+	reward_option.add_item("Ember Runes — +15% tower damage")
+	reward_option.add_item("Warden Oath — +20% army damage")
+	reward_option.add_item("Supply Charter — +10% resource income")
+	reward_option.visible = false
+	siege_top_row.add_child(reward_option)
+	reward_button = Button.new()
+	reward_button.text = "CLAIM RELIC"
+	reward_button.visible = false
+	reward_button.pressed.connect(_claim_battle_reward)
+	siege_top_row.add_child(reward_button)
+	var repairs_row := HBoxContainer.new()
+	repairs_row.add_theme_constant_override("separation", 12)
+	hud_siege_panel.add_child(repairs_row)
 	gate_health_label = Label.new()
-	column.add_child(gate_health_label)
+	repairs_row.add_child(gate_health_label)
 	var repair_gate_button := Button.new()
-	repair_gate_button.text = "Repair main gate  •  30 Wood / 25 Stone"
+	repair_gate_button.text = "REPAIR GATE  ·  30🪵 25🪨"
 	repair_gate_button.pressed.connect(_repair_gate)
-	column.add_child(repair_gate_button)
+	repairs_row.add_child(repair_gate_button)
 	wall_health_label = Label.new()
-	column.add_child(wall_health_label)
+	repairs_row.add_child(wall_health_label)
 	var repair_wall_button := Button.new()
-	repair_wall_button.text = "Repair wall  •  8 Wood / 12 Stone"
+	repair_wall_button.text = "REPAIR WALL  ·  8🪵 12🪨"
 	repair_wall_button.pressed.connect(_repair_wall)
-	column.add_child(repair_wall_button)
+	repairs_row.add_child(repair_wall_button)
 	castle_health_label = Label.new()
-	column.add_child(castle_health_label)
-	column.add_child(HSeparator.new())
-	var management_row := HBoxContainer.new()
-	column.add_child(management_row)
-	var save_button := Button.new()
-	save_button.text = "Save"
-	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	save_button.pressed.connect(_save_game)
-	management_row.add_child(save_button)
-	var load_button := Button.new()
-	load_button.text = "Load"
-	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	load_button.pressed.connect(_load_game)
-	management_row.add_child(load_button)
-	var speed_row := HBoxContainer.new()
-	column.add_child(speed_row)
-	var speed_caption := Label.new()
-	speed_caption.text = "Speed"
-	speed_row.add_child(speed_caption)
-	for speed_value in [1.0, 2.0, 3.0, 4.0, 5.0]:
-		var speed_button := Button.new()
-		speed_button.text = "x%d" % int(speed_value)
-		speed_button.pressed.connect(_set_game_speed.bind(speed_value))
-		speed_row.add_child(speed_button)
-	speed_label = Label.new()
-	speed_row.add_child(speed_label)
-	status_label = Label.new()
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(status_label)
-	hint_label = Label.new()
-	hint_label.text = "WASD / arrows: move • Wheel: zoom\nClick: place/select • Esc: cancel"
-	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_label.add_theme_font_size_override("font_size", 11)
-	column.add_child(hint_label)
+	hud_siege_panel.add_child(castle_health_label)
+	var garrison_heading := Label.new()
+	garrison_heading.text = "GARRISON ORDERS"
+	garrison_heading.add_theme_font_size_override("font_size", 10)
+	hud_siege_panel.add_child(garrison_heading)
+	combat_label.text = "WAVE STATUS"
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.3"
+	footer.text = "SUNDOWN WARDENS  •  ESC PAUSE  •  RIGHT-CLICK: ARMY ORDERS"
+	footer.anchor_left = 0.30
+	footer.anchor_right = 0.985
 	footer.anchor_top = 1.0
 	footer.anchor_bottom = 1.0
-	footer.offset_left = 16
-	footer.offset_top = -28
+	footer.offset_left = 2
+	footer.offset_top = -29
 	footer.offset_bottom = -8
-	footer.add_theme_font_size_override("font_size", 11)
-	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
+	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	footer.add_theme_font_size_override("font_size", 9)
+	footer.add_theme_color_override("font_color", Color(0.65, 0.69, 0.62))
 	ui_root.add_child(footer)
+	_show_hud_tab("BUILD")
+
+
+func _show_hud_tab(tab_name: String) -> void:
+	if hud_build_panel == null:
+		return
+	hud_build_panel.visible = tab_name == "BUILD"
+	hud_army_panel.visible = tab_name == "ARMY"
+	hud_academy_panel.visible = tab_name == "ACADEMY"
+	hud_siege_panel.visible = tab_name == "SIEGE"
 
 
 func _research_selected_technology() -> void:
