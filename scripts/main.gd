@@ -144,6 +144,7 @@ var council_status_label: Label
 var council_policy_option: OptionButton
 var council_policy_info: Label
 var hud_council_panel: Control
+var council_perk_buttons: Dictionary = {}
 var technology_option: OptionButton
 var technology_status_label: Label
 var settlement_event_label: Label
@@ -1051,6 +1052,23 @@ func _create_ui() -> void:
 	council_policy_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	council_policy_info.add_theme_font_size_override("font_size", 10)
 	hud_council_panel.add_child(council_policy_info)
+	var perk_heading := Label.new()
+	perk_heading.text = "COUNCIL PERKS  •  Unlock as the council gains experience"
+	perk_heading.add_theme_font_size_override("font_size", 10)
+	hud_council_panel.add_child(perk_heading)
+	var perk_grid := GridContainer.new()
+	perk_grid.columns = 5
+	perk_grid.add_theme_constant_override("h_separation", 5)
+	perk_grid.add_theme_constant_override("v_separation", 4)
+	hud_council_panel.add_child(perk_grid)
+	for perk_id in settlement_council.get_perk_ids():
+		var perk_button := Button.new()
+		perk_button.custom_minimum_size = Vector2(110, 48)
+		perk_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		perk_button.tooltip_text = settlement_council.get_perk_description(perk_id) + "\n" + settlement_council.get_perk_status(perk_id)
+		perk_button.pressed.connect(_unlock_council_perk.bind(perk_id))
+		perk_grid.add_child(perk_button)
+		council_perk_buttons[perk_id] = perk_button
 	council_policy_option.item_selected.connect(_on_council_policy_selected)
 	_update_council_panel()
 
@@ -1104,6 +1122,20 @@ func _update_council_panel() -> void:
 		council_status_label.text = settlement_council.get_council_report()
 	if council_policy_option != null and council_policy_option.selected >= 0:
 		_on_council_policy_selected(council_policy_option.selected)
+	for perk_id in council_perk_buttons.keys():
+		var perk_button: Button = council_perk_buttons[perk_id]
+		var perk_status := settlement_council.get_perk_status(str(perk_id))
+		perk_button.text = "%s\n%s" % [settlement_council.get_perk_title(str(perk_id)), perk_status]
+		perk_button.disabled = settlement_council.has_perk(str(perk_id)) or settlement_council.council_level < settlement_council.get_perk_required_level(str(perk_id))
+		perk_button.tooltip_text = settlement_council.get_perk_description(str(perk_id)) + "\n" + perk_status
+
+func _unlock_council_perk(perk_id: String) -> void:
+	if settlement_council.unlock_perk(perk_id):
+		status_label.text = "Council perk unlocked: %s." % settlement_council.get_perk_title(perk_id)
+	else:
+		status_label.text = settlement_council.get_perk_status(perk_id)
+	_update_council_panel()
+	_update_ui()
 
 func _show_council_event(event_id: String) -> void:
 	var event_data: Dictionary = settlement_council.get_event(event_id)
@@ -2767,7 +2799,7 @@ func _process(delta: float) -> void:
 	elapsed += game_delta
 	population_growth_timer += game_delta
 	settlement_event_timer += game_delta
-	var growth_interval: float = 30.0 / maxf(0.25, float(technology_system.multiplier("growth")) * world_climate.get_modifier("growth") * settlement_council.get_growth_modifier() * settlement_council.get_population_bonus())
+	var growth_interval: float = 30.0 / maxf(0.25, float(technology_system.multiplier("growth")) * world_climate.get_modifier("growth") * settlement_council.get_growth_modifier())
 	if population_growth_timer >= growth_interval:
 		population_growth_timer -= growth_interval
 		_try_population_growth()
@@ -3421,15 +3453,19 @@ func _produce_resources() -> void:
 	resources.food += int(round(food_rate * relic_income_bonus * technology_system.multiplier("food")))
 	resources.iron += int(round(iron_rate * relic_income_bonus * technology_system.multiplier("iron")))
 	resources.gold += int(round(gold_rate * relic_income_bonus * technology_system.multiplier("gold")))
-	var food_upkeep_modifier := world_climate.get_modifier("upkeep") * settlement_council.get_upkeep_modifier() * settlement_council.get_food_efficiency()
+	var food_upkeep_modifier := world_climate.get_modifier("upkeep") * settlement_council.get_upkeep_modifier()
 	var army_upkeep: int = int(ceil(float(soldiers.size()) * 0.25 * float(technology_system.multiplier("food_upkeep")) * food_upkeep_modifier))
 	var citizen_upkeep: int = int(ceil(float(population) / 10.0 * float(technology_system.multiplier("food_upkeep")) * food_upkeep_modifier))
 	var total_food_demand := army_upkeep + citizen_upkeep
 	if int(resources.food) >= total_food_demand:
 		resources.food -= total_food_demand
 		starvation_cycles = 0
+		settlement_council.add_morale(0.25)
 	else:
 		resources.food = 0
+		settlement_council.add_morale(-4.0)
+		settlement_council.add_stability(-2.0)
+		settlement_council.add_disease(0.8)
 		starvation_cycles += 1
 		if starvation_cycles >= 3 and population > 0:
 			population -= 1
@@ -3473,6 +3509,10 @@ func _resolve_settlement_event(choice: int) -> void:
 			status_label.text = str(council_result.get("message", "Decision failed."))
 			return
 		population = int(council_state.get("population", population))
+		var volunteer_recruits := int(council_result.get("option", {}).get("recruitment", 0))
+		for recruit_index in range(volunteer_recruits):
+			if soldiers.size() < 32:
+				_add_soldier("swordsman")
 		pending_settlement_event = ""
 		settlement_event_label.visible = false
 		settlement_event_button_a.visible = false
@@ -3745,7 +3785,7 @@ func _update_ui() -> void:
 	for resource_index in range(min(resource_value_labels.size(), resource_keys.size())):
 		resource_value_labels[resource_index].text = str(resources[resource_keys[resource_index]])
 	if threat_summary_label != null:
-		threat_summary_label.text = "WAVE  %02d\n%s" % [wave_number, "UNDER ATTACK" if not enemies.is_empty() else "FRONT QUIET"]
+		threat_summary_label.text = "WAVE  %02d\n%s\n%s %s" % [wave_number, "UNDER ATTACK" if not enemies.is_empty() else "FRONT QUIET", world_climate.get_season_icon(), world_climate.get_weather_title()]
 	if threat_wall_label != null:
 		var wall_current := 0.0
 		var wall_capacity := 0.0
@@ -3777,7 +3817,8 @@ func _update_ui() -> void:
 				elite_count += 1
 		army_label.text = "⚔ %d/32   ★ %d veterans (%d elite)   🍖 %d/5s" % [soldiers.size(), veteran_count, elite_count, int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
-		combat_label.text = "🌑 WAVE %d   🏰 %d HP" % [wave_number, core_health]
+		combat_label.text = "🌑 WAVE %d   🏰 %d HP   •   DAY %d" % [wave_number, core_health, world_climate.day]
+	_update_council_panel()
 	if gate_health_label != null:
 		gate_health_label.text = "Main gate: %d / %d HP" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
 	if wall_health_label != null:
