@@ -1213,6 +1213,17 @@ func _create_ui() -> void:
 	ui_root.add_child(footer)
 	side_tabs.current_tab = 0
 	_show_hud_tab("BUILD")
+	_set_hud_mouse_filters(ui_root)
+
+
+func _set_hud_mouse_filters(parent: Node) -> void:
+	for child in parent.get_children():
+		if child is Container:
+			(child as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		elif child is Label or child is ColorRect or child is TextureRect:
+			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if child is Node:
+			_set_hud_mouse_filters(child)
 
 
 func _show_hud_tab(tab_name: String) -> void:
