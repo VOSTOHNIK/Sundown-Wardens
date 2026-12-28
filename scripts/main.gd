@@ -553,18 +553,19 @@ func _on_build_option_selected(index: int) -> void:
 	_select_building(str(building_key))
 
 func _recruit_selected_unit() -> void:
-	if recruit_option == null or recruit_option.item_count == 0:
+	if not is_instance_valid(recruit_option) or recruit_option.item_count == 0:
 		status_label.text = "No recruitable units are available."
 		return
+	# Resolve the selected unit from the same ordered key list used to populate
+	# the OptionButton. This avoids relying on OptionButton metadata, which can
+	# become stale or return null after UI list changes.
+	var unit_keys: Array = UNIT_DATA.keys()
 	var unit_index := recruit_option.selected
-	if unit_index < 0 or unit_index >= recruit_option.item_count:
+	if unit_index < 0 or unit_index >= unit_keys.size():
 		unit_index = 0
 		recruit_option.select(unit_index)
-	var unit_key = recruit_option.get_item_metadata(unit_index)
-	if unit_key == null or str(unit_key).is_empty():
-		status_label.text = "Select a unit type before recruiting."
-		return
-	_recruit_unit(str(unit_key))
+	var unit_key := str(unit_keys[unit_index])
+	_recruit_unit(unit_key)
 
 func _create_menu() -> void:
 	menu_layer = CanvasLayer.new()
@@ -859,8 +860,17 @@ func _recruit_unit(unit_type: String) -> void:
 	resources.food -= int(cost.food)
 	resources.iron -= int(cost.iron)
 	resources.gold -= int(cost.gold)
+	var previous_count := soldiers.size()
 	_add_soldier(unit_type)
-	status_label.text = "%s recruited." % str(cost.title)
+	if soldiers.size() == previous_count:
+		# Never charge the player if soldier creation failed.
+		resources.food += int(cost.food)
+		resources.iron += int(cost.iron)
+		resources.gold += int(cost.gold)
+		status_label.text = "Recruitment failed: the soldier could not be created."
+		_update_ui()
+		return
+	status_label.text = "%s recruited. Garrison: %d / 32." % [str(cost.title), soldiers.size()]
 	_update_ui()
 
 func _add_soldier(unit_type: String) -> void:
