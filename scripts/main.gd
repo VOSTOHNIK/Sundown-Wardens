@@ -1897,6 +1897,7 @@ func _spawn_enemy() -> void:
 	enemy.name = enemy_type.capitalize()
 	var hp := 42.0 + float(wave_number - 1) * 10.0
 	var speed := 2.0 + minf(float(wave_number) * 0.05, 0.7)
+	var is_elite := wave_number >= 6 and wave_spawn_index % 7 == 6
 	var color := Color(0.34, 0.39, 0.27)
 	var body_scale := Vector3(0.72, 0.9, 0.48)
 	match enemy_type:
@@ -1932,8 +1933,28 @@ func _spawn_enemy() -> void:
 			body_scale = Vector3(1.55, 1.65, 1.05)
 		_:
 			body_scale = Vector3(0.72, 0.9, 0.48)
+	if is_elite:
+		hp *= 1.85
+		speed *= 1.12
+		color = color.lerp(Color(0.55, 0.18, 0.20), 0.45)
+		enemy.name = "Elite " + enemy_type.capitalize()
 	var monster_parts := _make_monster_model(enemy, color, body_scale, enemy_type)
 	_add_monster_armor_and_features(enemy, enemy_type, body_scale)
+	if is_elite:
+		var elite_ring := MeshInstance3D.new()
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = body_scale.x * 0.72
+		ring_mesh.outer_radius = body_scale.x * 0.86
+		elite_ring.mesh = ring_mesh
+		elite_ring.position.y = 0.12
+		elite_ring.rotation.x = PI * 0.5
+		var elite_material := StandardMaterial3D.new()
+		elite_material.albedo_color = Color(0.75, 0.20, 0.16)
+		elite_material.emission_enabled = true
+		elite_material.emission = Color(0.65, 0.08, 0.035)
+		elite_ring.material_override = elite_material
+		enemy.add_child(elite_ring)
+		enemy.set_meta("elite_ring", elite_ring)
 
 	var hp_back := MeshInstance3D.new()
 	var back_mesh := BoxMesh.new()
@@ -1954,7 +1975,7 @@ func _spawn_enemy() -> void:
 	var route := _enemy_path_points()
 	enemy.position = route[0]
 	add_child(enemy)
-	enemies.append({"node": enemy, "hp": hp, "max_hp": hp, "speed": speed, "path_index": 1, "path": route.duplicate(), "type": enemy_type, "hp_bar": hp_fill, "parts": monster_parts, "torso_base_y": monster_parts.torso.position.y, "bleed_timer": 0.0, "bleed_tick": 0.0, "bleed_damage": 0.0, "slow_timer": 0.0, "armor_break_timer": 0.0})
+	enemies.append({"node": enemy, "hp": hp, "max_hp": hp, "speed": speed, "path_index": 1, "path": route.duplicate(), "type": enemy_type, "hp_bar": hp_fill, "parts": monster_parts, "torso_base_y": monster_parts.torso.position.y, "elite": is_elite, "bleed_timer": 0.0, "bleed_tick": 0.0, "bleed_damage": 0.0, "slow_timer": 0.0, "armor_break_timer": 0.0})
 
 func _make_monster_model(root: Node3D, color: Color, body_scale: Vector3, enemy_type: String) -> Dictionary:
 	var skin := StandardMaterial3D.new()
@@ -2041,6 +2062,10 @@ func _animate_enemies() -> void:
 			var saboteur_charge: Node3D = enemy_node.get_meta("saboteur_charge")
 			var charge_pulse := 1.0 + 0.20 * absf(sin(enemy_animation_time * 5.5 + float(parts.phase)))
 			saboteur_charge.scale = Vector3.ONE * charge_pulse
+		if enemy_node.has_meta("elite_ring"):
+			var elite_ring: Node3D = enemy_node.get_meta("elite_ring")
+			var ring_pulse := 1.0 + 0.09 * sin(enemy_animation_time * 4.2 + float(parts.phase))
+			elite_ring.scale = Vector3.ONE * ring_pulse
 		var bob := absf(cos(phase)) * 0.10
 		var torso: Node3D = parts.torso
 		var head: Node3D = parts.head
@@ -2417,6 +2442,7 @@ func _spawn_debris_burst(world_position: Vector3, tint: Color, amount: int = 7) 
 func _remove_enemy(index: int) -> void:
 	var node: Node3D = enemies[index].node
 	var enemy_type := str(enemies[index].get("type", "raider"))
+	var was_elite := bool(enemies[index].get("elite", false))
 	if is_instance_valid(node) and node.is_inside_tree():
 		var death_tint := Color(0.48, 0.63, 0.32)
 		if enemy_type in ["brute", "siege_titan"]:
@@ -2426,6 +2452,10 @@ func _remove_enemy(index: int) -> void:
 		_spawn_impact_effect(node.global_position + Vector3(0, 0.75, 0), death_tint, 1.15 if enemy_type == "siege_titan" else 0.9)
 		_spawn_debris_burst(node.global_position, death_tint, 10 if enemy_type == "siege_titan" else 6)
 	_discard_projectiles_for_target(node)
+	if was_elite:
+		resources.gold += 8 + wave_number
+		resources.iron += 2
+		status_label.text = "Elite %s defeated — salvage recovered!" % enemy_type.replace("_", " ").capitalize()
 	if is_instance_valid(node) and node.is_inside_tree():
 		node.get_parent().remove_child(node)
 		node.queue_free()
