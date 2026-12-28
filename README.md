@@ -1,6 +1,13 @@
-# Sundown Wardens — Prototype 1.2
+# Sundown Wardens — Prototype 1.3
 
 Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
+
+## New in 1.3 — Strategy HUD & Context Menus
+- Replaced the large always-visible construction button grid with a categorized construction dropdown: Defenses & Towers, Economy & Industry, Military, and Traps & Obstacles.
+- Added a contextual structure dropdown that displays the selected building's wood and stone cost; choosing an entry activates placement mode.
+- Replaced the stacked resource text with a compact top-center resource strip for Wood, Stone, Gold, Food and Iron, plus building, army and enemy counts.
+- Reworked the command panel into a scrollable strategy dock with separate construction, selected-structure, recruitment and siege sections.
+- Added a unit dropdown showing recruitment costs and a dedicated Recruit button. Kept upgrade, sell, save/load, repair and simulation speed controls in the command dock.
 
 ## New in 1.2 — Kingdom & War
 - Added Food and Iron resources alongside Wood, Stone and Gold. Existing saves receive 45 Food and 0 Iron when these fields are absent.
@@ -57,7 +64,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 
 ## Validation
 - The GitHub project structure has been repaired on the `development` branch: the configured main scene and its script now exist at the paths referenced by `project.godot` and `main.tscn`.
-- Prototype 0.7, 0.8, 1.0 and 1.1 were confirmed running by the user in Godot 4.8. Prototype 1.2 adds kingdom economy and recruitable troops and needs a fresh runtime check. Troops currently act as a stationary automatic garrison; player-issued movement orders, soldier casualties, unit upgrades and active field formations are future work.
+- Prototype 0.7, 0.8, 1.0 and 1.1 were confirmed running by the user in Godot 4.8. Prototype 1.2 adds kingdom economy and recruitable troops. Prototype 1.3 redesigns the HUD and requires a fresh runtime check. Troops currently act as a stationary automatic garrison; player-issued movement orders, soldier casualties, unit upgrades and active field formations are future work.
 
 ## Controls
 WASD/arrows move camera; mouse wheel zoom; click build button then ground to place; click structure to select; Upgrade selected; Sell selected; Esc pause/cancel. Speed x1–x5 controls simulation.
