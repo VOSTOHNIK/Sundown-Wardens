@@ -306,8 +306,9 @@ func _add_monster_camps() -> void:
 		camp_root.add_child(ash_ring)
 		for tent_index in range(2):
 			var tent := MeshInstance3D.new()
-			var tent_mesh := ConeMesh.new()
-			tent_mesh.radius = 1.15
+			var tent_mesh := CylinderMesh.new()
+			tent_mesh.top_radius = 0.0
+			tent_mesh.bottom_radius = 1.15
 			tent_mesh.height = 1.8
 			tent.mesh = tent_mesh
 			tent.position = Vector3(-1.0 + float(tent_index) * 2.0, 0.9, -0.75 if tent_index == 0 else 0.8)
