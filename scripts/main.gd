@@ -929,6 +929,36 @@ func _create_core() -> void:
 	roof_mat.albedo_color = Color(0.28, 0.16, 0.13)
 	roof.material_override = roof_mat
 	core_node.add_child(roof)
+	var corner_mat := StandardMaterial3D.new()
+	corner_mat.albedo_color = Color(0.62, 0.56, 0.40)
+	for side_x in [-1.0, 1.0]:
+		for side_z in [-1.0, 1.0]:
+			var corner := MeshInstance3D.new()
+			var corner_mesh := BoxMesh.new()
+			corner_mesh.size = Vector3(0.30, 2.55, 0.30)
+			corner.mesh = corner_mesh
+			corner.position = Vector3(side_x * 0.78, 1.55, side_z * 0.78)
+			corner.material_override = corner_mat
+			core_node.add_child(corner)
+	var window_mat := _make_unshaded(Color(1.0, 0.62, 0.25))
+	for side in [-1.0, 1.0]:
+		var window := MeshInstance3D.new()
+		var window_mesh := BoxMesh.new()
+		window_mesh.size = Vector3(0.20, 0.42, 0.06)
+		window.mesh = window_mesh
+		window.position = Vector3(side * 0.42, 1.75, 0.88)
+		window.material_override = window_mat
+		core_node.add_child(window)
+	var core_banner := MeshInstance3D.new()
+	var banner_mesh := BoxMesh.new()
+	banner_mesh.size = Vector3(0.08, 1.05, 0.48)
+	core_banner.mesh = banner_mesh
+	core_banner.position = Vector3(0.98, 2.65, 0)
+	var banner_mat := StandardMaterial3D.new()
+	banner_mat.albedo_color = Color(0.58, 0.17, 0.12)
+	core_banner.material_override = banner_mat
+	core_node.add_child(core_banner)
+	core_node.set_meta("core_banner", core_banner)
 	core_node.position = Vector3(-22.0, 0.0, 0.0)
 	add_child(core_node)
 
@@ -1093,9 +1123,34 @@ func _add_soldier(unit_type: String) -> void:
 		(blade.mesh as BoxMesh).size = Vector3(0.09, 0.48, 0.035)
 		var crossguard := _soldier_piece(weapon_pivot, BoxMesh.new(), Vector3(0, -0.015, 0), gold_trim)
 		(crossguard.mesh as BoxMesh).size = Vector3(0.27, 0.055, 0.07)
+	if unit_type == "archer":
+		var quiver := _soldier_piece(soldier, CylinderMesh.new(), Vector3(-0.22, 1.12, -0.20), leather)
+		(quiver.mesh as CylinderMesh).top_radius = 0.09
+		(quiver.mesh as CylinderMesh).bottom_radius = 0.11
+		(quiver.mesh as CylinderMesh).height = 0.48
+		for arrow_index in range(3):
+			var arrow := _soldier_piece(soldier, CylinderMesh.new(), Vector3(-0.22 + float(arrow_index) * 0.045, 1.42, -0.20), steel)
+			(arrow.mesh as CylinderMesh).top_radius = 0.012
+			(arrow.mesh as CylinderMesh).bottom_radius = 0.012
+			(arrow.mesh as CylinderMesh).height = 0.34
+	if unit_type == "crossbow":
+		var stock := _soldier_piece(soldier, BoxMesh.new(), Vector3(0.38, 1.02, 0.20), leather)
+		(stock.mesh as BoxMesh).size = Vector3(0.12, 0.12, 0.62)
+		var crossbow_limb := _soldier_piece(soldier, BoxMesh.new(), Vector3(0.38, 1.08, 0.48), steel)
+		(crossbow_limb.mesh as BoxMesh).size = Vector3(0.62, 0.07, 0.08)
+	if unit_type in ["knight", "guardian"]:
+		var cape := _soldier_piece(soldier, BoxMesh.new(), Vector3(0, 0.95, -0.22), cloth)
+		(cape.mesh as BoxMesh).size = Vector3(0.42, 0.85, 0.08)
+		cape.rotation.x = -0.08
+	if unit_type == "guardian":
+		var crest_plate := _soldier_piece(soldier, BoxMesh.new(), Vector3(0, 1.22, 0.20), gold_trim)
+		(crest_plate.mesh as BoxMesh).size = Vector3(0.34, 0.09, 0.06)
+	if unit_type == "spearman":
+		var shoulder_wrap := _soldier_piece(soldier, BoxMesh.new(), Vector3(0, 1.30, -0.02), cloth)
+		(shoulder_wrap.mesh as BoxMesh).size = Vector3(0.56, 0.13, 0.34)
 	if unit_type in ["swordsman", "knight", "guardian"]:
 		var shield := _soldier_piece(soldier, BoxMesh.new(), Vector3(-0.43, 0.91, 0.10), cloth)
-		(shield.mesh as BoxMesh).size = Vector3(0.13, 0.58, 0.42)
+		(shield.mesh as BoxMesh).size = Vector3(0.13, 0.58, 0.42) if unit_type != "guardian" else Vector3(0.16, 0.78, 0.52)
 		var shield_boss := _soldier_piece(soldier, SphereMesh.new(), Vector3(-0.51, 0.91, 0.13), gold_trim)
 		(shield_boss.mesh as SphereMesh).radius = 0.075
 		(shield_boss.mesh as SphereMesh).height = 0.10
@@ -1386,6 +1441,11 @@ func _animate_enemies() -> void:
 			continue
 		var phase := enemy_animation_time * (8.5 if enemy_data.type == "runner" else 5.0) + float(parts.phase)
 		var swing := sin(phase) * (0.62 if enemy_data.type == "runner" else 0.38)
+		var enemy_node: Node3D = enemy_data.node
+		if enemy_node.has_meta("banner_flag"):
+			var banner_flag: Node3D = enemy_node.get_meta("banner_flag")
+			banner_flag.rotation.x = sin(enemy_animation_time * 3.2 + float(parts.phase)) * 0.18
+			banner_flag.rotation.z = cos(enemy_animation_time * 2.4 + float(parts.phase)) * 0.10
 		var bob := absf(cos(phase)) * 0.10
 		var torso: Node3D = parts.torso
 		var head: Node3D = parts.head
@@ -1800,6 +1860,10 @@ func _process(delta: float) -> void:
 	enemy_animation_time += delta
 	_animate_enemies()
 	_animate_soldiers()
+	if is_instance_valid(core_node) and core_node.has_meta("core_banner"):
+		var core_banner: Node3D = core_node.get_meta("core_banner")
+		core_banner.rotation.x = sin(enemy_animation_time * 2.0) * 0.08
+		core_banner.rotation.z = cos(enemy_animation_time * 1.5) * 0.08
 	_animate_towers()
 	var direction := Vector3.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): direction.z -= 1.0
@@ -2151,6 +2215,14 @@ func _add_monster_armor_and_features(root: Node3D, kind: String, body_scale: Vec
 	armor.albedo_color = Color(0.20, 0.23, 0.24) if kind in ["armored", "siege_titan"] else Color(0.29, 0.19, 0.14)
 	armor.metallic = 0.42
 	match kind:
+		"raider":
+			for side in [-1.0, 1.0]:
+				var tusk := PrismMesh.new()
+				tusk.size = Vector3(0.10, 0.25, 0.10)
+				_building_detail(root, tusk, Vector3(side * 0.18, body_scale.y * 1.72, body_scale.z * 0.40), bone, Vector3(0, 0, side * 0.18))
+				var shoulder := BoxMesh.new()
+				shoulder.size = Vector3(0.32, 0.24, 0.22)
+				_building_detail(root, shoulder, Vector3(side * body_scale.x * 0.68, body_scale.y * 1.24, 0), armor)
 		"runner":
 			for side in [-1.0, 1.0]:
 				var horn := PrismMesh.new()
@@ -2186,7 +2258,8 @@ func _add_monster_armor_and_features(root: Node3D, kind: String, body_scale: Vec
 			_building_detail(root, pole, Vector3(-body_scale.x * 0.9, body_scale.y * 1.25, 0), bone)
 			var flag := BoxMesh.new()
 			flag.size = Vector3(0.10, 0.75, 0.58)
-			_building_detail(root, flag, Vector3(-body_scale.x * 0.9, body_scale.y * 2.1, 0.22), armor)
+			var flag_node := _building_detail(root, flag, Vector3(-body_scale.x * 0.9, body_scale.y * 2.1, 0.22), armor)
+			root.set_meta("banner_flag", flag_node)
 
 
 func _select_at_mouse() -> void:
