@@ -91,6 +91,7 @@ var kill_streak := 0
 var best_kill_streak := 0
 var kill_streak_timer := 0.0
 var last_wave_reward := 0
+var wave_forecast_label: Label
 var game_started := false
 var pause_menu_open := false
 var hud_layer: CanvasLayer
@@ -1102,6 +1103,12 @@ func _create_ui() -> void:
 	reward_button.visible = false
 	reward_button.pressed.connect(_claim_battle_reward)
 	siege_top_row.add_child(reward_button)
+	wave_forecast_label = Label.new()
+	wave_forecast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wave_forecast_label.custom_minimum_size = Vector2(0, 34)
+	wave_forecast_label.add_theme_font_size_override("font_size", 10)
+	wave_forecast_label.add_theme_color_override("font_color", Color(0.78, 0.73, 0.61))
+	hud_siege_panel.add_child(wave_forecast_label)
 	var repairs_row := HBoxContainer.new()
 	repairs_row.add_theme_constant_override("separation", 12)
 	hud_siege_panel.add_child(repairs_row)
@@ -2206,6 +2213,22 @@ func _update_soldiers(delta: float) -> void:
 					soldiers[i] = soldier_data
 		soldier_cooldowns[i] = maxf(0.0, float(soldier_cooldowns.get(i, 0.0)) - delta)
 
+func _get_wave_threat_summary(forecast_wave: int) -> String:
+	var total_enemies := 4 + forecast_wave * 2
+	var composition := "Raider columns"
+	if forecast_wave >= 2:
+		composition += " • runners"
+	if forecast_wave >= 3:
+		composition += " • banners / saboteurs"
+	if forecast_wave >= 4:
+		composition += " • brutes / armored"
+	if forecast_wave % 5 == 0:
+		composition = "SIEGE BOSS: Titan • " + composition
+	elif forecast_wave >= 6:
+		composition += " • elite champion possible"
+	return "NEXT ASSAULT  •  %d enemies expected\n%s" % [total_enemies, composition]
+
+
 func _start_wave() -> void:
 	if wave_active or core_health <= 0 or reward_pending:
 		if reward_pending:
@@ -2215,7 +2238,7 @@ func _start_wave() -> void:
 	wave_active = true
 	wave_spawn_left = 4 + wave_number * 2
 	wave_spawn_timer = 0.25
-	status_label.text = "Wave %d is approaching!" % wave_number
+	status_label.text = "Wave %d is approaching! %s" % [wave_number, _get_wave_threat_summary(wave_number)]
 	_update_ui()
 
 func _update_wave_spawning(delta: float) -> void:
@@ -4256,6 +4279,8 @@ func _update_ui() -> void:
 			if rank >= 3:
 				elite_count += 1
 		army_label.text = "⚔ %d/32   ★ %d veterans (%d elite)   🍖 %d/5s" % [soldiers.size(), veteran_count, elite_count, int(ceil(float(soldiers.size()) * 0.25))]
+	if wave_forecast_label != null:
+		wave_forecast_label.text = _get_wave_threat_summary(wave_number + 1) if not wave_active else "ASSAULT IN PROGRESS  •  %d hostiles remain, %d reinforcements queued." % [enemies.size(), wave_spawn_left]
 	if combat_label != null:
 		combat_label.text = "WAVE %02d   •   %s   •   DAY %d\nKILLS %d   •   STREAK ×%d   •   BEST ×%d" % [wave_number, "UNDER ATTACK" if wave_active or not enemies.is_empty() else "FRONT QUIET", world_climate.day, battle_kills, kill_streak, best_kill_streak]
 	_update_council_panel()
