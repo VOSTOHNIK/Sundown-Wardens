@@ -18,7 +18,9 @@ const BUILDINGS := {
 	"ballista_tower": {"title": "Ballista Tower", "wood": 35, "stone": 38, "gold": 12, "kind": "defense"},
 	"lumber_camp": {"title": "Lumber Camp", "wood": 20, "stone": 5, "gold": 0, "kind": "wood"},
 	"quarry": {"title": "Quarry", "wood": 20, "stone": 10, "gold": 0, "kind": "stone"},
-	"wall": {"title": "Wall", "wood": 8, "stone": 12, "gold": 0, "kind": "wall"}
+	"wall": {"title": "Outer Barricade", "wood": 18, "stone": 20, "gold": 0, "kind": "obstacle"},
+	"spike_trap": {"title": "Spike Trap", "wood": 25, "stone": 10, "gold": 5, "kind": "trap"},
+	"tar_pit": {"title": "Tar Pit", "wood": 20, "stone": 8, "gold": 12, "kind": "trap"}
 }
 
 const TOWER_STATS := {
@@ -81,6 +83,7 @@ var gate_health_label: Label
 var wall_segments: Dictionary = {}
 var breach_target_y := GATE_GRID_Y
 var wall_health_label: Label
+var castle_health_label: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -281,7 +284,9 @@ func _create_ui() -> void:
 	_add_build_button(grid, "ballista_tower", "Ballista")
 	_add_build_button(grid, "lumber_camp", "Lumber Camp")
 	_add_build_button(grid, "quarry", "Quarry")
-	_add_build_button(grid, "wall", "Wall")
+	_add_build_button(grid, "wall", "Outer Barricade")
+	_add_build_button(grid, "spike_trap", "Spike Trap")
+	_add_build_button(grid, "tar_pit", "Tar Pit")
 
 	selection_label = Label.new()
 	selection_label.text = "No building selected"
@@ -348,6 +353,9 @@ func _create_ui() -> void:
 	wall_health_label = Label.new()
 	wall_health_label.text = "Wall: 0 HP"
 	wall_row.add_child(wall_health_label)
+	castle_health_label = Label.new()
+	castle_health_label.text = "Castle Keep: 100 HP"
+	column.add_child(castle_health_label)
 	var repair_wall_button := Button.new()
 	repair_wall_button.text = "Repair wall (8W / 12S)"
 	repair_wall_button.pressed.connect(_repair_wall)
@@ -367,7 +375,7 @@ func _create_ui() -> void:
 	speed_row.add_child(speed_label)
 
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.0"
+	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.1"
 	footer.position = Vector2(16, 872)
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
@@ -844,7 +852,7 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 	breach_target_y = rng.randi_range(1, GRID_SIZE - 2)
 	if breach_target_y == GATE_GRID_Y - 1 or breach_target_y == GATE_GRID_Y:
 		breach_target_y = 10 if breach_target_y == GATE_GRID_Y - 1 else 22
-	var goal := Vector2i(5, breach_target_y)
+	var goal := Vector2i(5, GATE_GRID_Y)
 	var route_ids: Array[Vector2i] = []
 	for attempt in range(24):
 		var astar := AStarGrid2D.new()
@@ -937,6 +945,32 @@ func _update_enemies(delta: float) -> void:
 		var hp_ratio := clampf(float(enemy_data.hp) / float(enemy_data.max_hp), 0.0, 1.0)
 		hp_bar.scale.x = maxf(0.02, hp_ratio)
 		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
+		var triggered: Dictionary = enemy_data.get("triggered_defenses", {})
+		for defense_index in range(buildings.size()):
+			var defense: Dictionary = buildings[defense_index]
+			if defense.type not in ["wall", "spike_trap", "tar_pit"] or triggered.has(defense_index):
+				continue
+			var defense_pos: Vector3 = defense.node.position
+			var defense_distance := Vector2(enemy_node.position.x - defense_pos.x, enemy_node.position.z - defense_pos.z).length()
+			if defense_distance <= 1.25:
+				triggered[defense_index] = true
+				match str(defense.type):
+					"spike_trap":
+						enemy_data.hp = float(enemy_data.hp) - (42.0 + wave_number * 4.0)
+						status_label.text = "Spike trap hit a %s!" % str(enemy_data.type)
+					"tar_pit":
+						enemy_data.hp = float(enemy_data.hp) - 12.0
+						enemy_data.speed = float(enemy_data.speed) * 0.55
+						status_label.text = "Tar pit slowed a %s!" % str(enemy_data.type)
+					"wall":
+						enemy_data.speed = float(enemy_data.speed) * 0.62
+						status_label.text = "Outer barricade slowed a %s!" % str(enemy_data.type)
+				enemy_data.triggered_defenses = triggered
+					if float(enemy_data.hp) <= 0.0:
+						enemies[i] = enemy_data
+						_remove_enemy(i)
+						continue
+					enemies[i] = enemy_data
 		var target_wall: Dictionary = wall_segments.get(breach_target_y, {})
 		var wall_z := _cell_center(Vector2i(WALL_GRID_X, breach_target_y)).z
 		if not target_wall.is_empty() and float(target_wall.hp) > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z - wall_z) <= 1.1:
@@ -1225,6 +1259,13 @@ func _cell_center(cell: Vector2i) -> Vector3:
 func _is_cell_valid(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < WALL_GRID_X - 1 and cell.y < GRID_SIZE and not placed_cells.has(cell)
 
+func _is_cell_valid_for_type(cell: Vector2i, kind: String) -> bool:
+	if cell.x < 0 or cell.y < 1 or cell.x >= GRID_SIZE - 1 or cell.y >= GRID_SIZE - 1 or placed_cells.has(cell):
+		return false
+	if kind == "wall" or kind == "spike_trap" or kind == "tar_pit":
+		return cell.x > WALL_GRID_X
+	return cell.x < WALL_GRID_X - 1
+
 func _update_ghost() -> void:
 	var hit = _get_mouse_ground_position()
 	if hit == null:
@@ -1250,7 +1291,9 @@ func _place_building() -> void:
 	var hit = _get_mouse_ground_position()
 	if hit == null: return
 	var cell := _get_cell(hit)
-	if not _is_cell_valid(cell): return
+	if not _is_cell_valid_for_type(cell, placing_type):
+		status_label.text = "Build towers and economy inside the settlement; build barricades and traps in the outer wilderness."
+		return
 	if not _can_afford(placing_type):
 		status_label.text = "Not enough resources for this building."
 		return
@@ -1301,9 +1344,21 @@ func _make_building_visual(kind: String, level: int) -> Node3D:
 			body_mat.albedo_color = Color(0.43, 0.46, 0.47)
 		"wall":
 			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.85, 0.9, 0.75)
-			body_height = 0.6
+			(body_mesh as BoxMesh).size = Vector3(1.9, 1.15, 0.75)
+			body_height = 0.72
 			body_mat.albedo_color = Color(0.39, 0.40, 0.37)
+		"spike_trap":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.45, 0.22, 1.45)
+			body_height = 0.18
+			body_mat.albedo_color = Color(0.27, 0.24, 0.19)
+		"tar_pit":
+			body_mesh = CylinderMesh.new()
+			(body_mesh as CylinderMesh).top_radius = 0.68
+			(body_mesh as CylinderMesh).bottom_radius = 0.72
+			(body_mesh as CylinderMesh).height = 0.16
+			body_height = 0.12
+			body_mat.albedo_color = Color(0.10, 0.08, 0.07)
 	body.mesh = body_mesh
 	body.position.y = body_height
 	body.material_override = body_mat
@@ -1394,7 +1449,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp}
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -1418,6 +1473,7 @@ func _load_game() -> void:
 		return
 	_clear_route_visuals()
 	gate_hp = clampf(float(parsed.get("gate_hp", GATE_MAX_HP)), 0.0, GATE_MAX_HP)
+	core_health = clampi(int(parsed.get("core_health", 100)), 0, 100)
 	_refresh_gate_visual()
 	var loaded_wall_hp: Array = parsed.get("wall_hp", [])
 	for wall_y in range(GRID_SIZE):
@@ -1444,7 +1500,7 @@ func _load_game() -> void:
 		var kind := str(saved.get("type", ""))
 		if not BUILDINGS.has(kind): continue
 		var cell := Vector2i(int(saved.get("cell_x", -1)), int(saved.get("cell_y", -1)))
-		if not _is_cell_valid(cell): continue
+		if not _is_cell_valid_for_type(cell, kind): continue
 		var level := clampi(int(saved.get("level", 1)), 1, 3)
 		var node := _make_building_visual(kind, level)
 		node.position = _cell_center(cell)
@@ -1508,6 +1564,8 @@ func _update_ui() -> void:
 			total_hp += float(wall_data.hp)
 			total_max += WALL_SEGMENT_MAX_HP
 		wall_health_label.text = "Wall: %d / %d HP • breach target: %d" % [int(ceil(total_hp)), int(total_max), breach_target_y]
+	if castle_health_label != null:
+		castle_health_label.text = "Castle Keep: %d / 100 HP" % core_health
 	if selected_index >= 0 and selected_index < buildings.size():
 		var entry: Dictionary = buildings[selected_index]
 		selection_label.text = "Selected: %s  •  Level %d/3" % [BUILDINGS[entry.type].title, entry.level]
