@@ -61,6 +61,10 @@ var wave_spawn_left := 0
 var wave_spawn_timer := 0.0
 var tower_cooldowns: Dictionary = {}
 var combat_label: Label
+var threat_summary_label: Label
+var threat_wall_label: Label
+var threat_gate_label: Label
+var threat_order_label: Label
 var core_node: Node3D
 var projectiles: Array[Dictionary] = []
 var building_info_label: Label
@@ -430,17 +434,17 @@ func _create_lighting() -> void:
 func _apply_strategy_ui_theme(root: Control) -> void:
 	var theme := Theme.new()
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.075, 0.085, 0.078, 0.96)
-	panel_style.border_color = Color(0.48, 0.39, 0.23, 0.95)
+	panel_style.bg_color = Color(0.055, 0.066, 0.058, 0.97)
+	panel_style.border_color = Color(0.62, 0.48, 0.27, 0.98)
 	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(7)
+	panel_style.set_corner_radius_all(5)
 	panel_style.content_margin_left = 12.0
 	panel_style.content_margin_right = 12.0
 	panel_style.content_margin_top = 9.0
 	panel_style.content_margin_bottom = 9.0
 	var button_normal := StyleBoxFlat.new()
-	button_normal.bg_color = Color(0.16, 0.18, 0.15, 0.98)
-	button_normal.border_color = Color(0.39, 0.34, 0.24)
+	button_normal.bg_color = Color(0.13, 0.145, 0.12, 1.0)
+	button_normal.border_color = Color(0.53, 0.43, 0.27)
 	button_normal.set_border_width_all(1)
 	button_normal.set_corner_radius_all(4)
 	button_normal.content_margin_left = 10.0
@@ -448,11 +452,11 @@ func _apply_strategy_ui_theme(root: Control) -> void:
 	button_normal.content_margin_top = 7.0
 	button_normal.content_margin_bottom = 7.0
 	var button_hover := button_normal.duplicate() as StyleBoxFlat
-	button_hover.bg_color = Color(0.25, 0.25, 0.18, 1.0)
-	button_hover.border_color = Color(0.75, 0.59, 0.31)
+	button_hover.bg_color = Color(0.27, 0.25, 0.16, 1.0)
+	button_hover.border_color = Color(0.91, 0.71, 0.37)
 	var button_pressed := button_normal.duplicate() as StyleBoxFlat
-	button_pressed.bg_color = Color(0.34, 0.27, 0.16, 1.0)
-	button_pressed.border_color = Color(0.88, 0.69, 0.36)
+	button_pressed.bg_color = Color(0.36, 0.28, 0.15, 1.0)
+	button_pressed.border_color = Color(1.0, 0.79, 0.43)
 	theme.set_stylebox("panel", "Panel", panel_style)
 	theme.set_stylebox("normal", "Button", button_normal)
 	theme.set_stylebox("hover", "Button", button_hover)
@@ -504,11 +508,11 @@ func _create_ui() -> void:
 	top_row.add_child(title_stack)
 	var game_title := Label.new()
 	game_title.text = "SUNDOWN WARDENS"
-	game_title.add_theme_font_size_override("font_size", 15)
+	game_title.add_theme_font_size_override("font_size", 17)
 	game_title.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
 	title_stack.add_child(game_title)
 	var game_subtitle := Label.new()
-	game_subtitle.text = "FRONTIER COMMAND"
+	game_subtitle.text = "THE LAST FRONTIER  •  COMMAND"
 	game_subtitle.add_theme_font_size_override("font_size", 9)
 	game_subtitle.add_theme_color_override("font_color", Color(0.61, 0.67, 0.61))
 	title_stack.add_child(game_subtitle)
@@ -656,6 +660,59 @@ func _create_ui() -> void:
 	hint_label.add_theme_font_size_override("font_size", 10)
 	hint_label.add_theme_color_override("font_color", Color(0.63, 0.68, 0.62))
 	side_column.add_child(hint_label)
+
+	# RIGHT INTELLIGENCE PANEL — LIVE SIEGE STATUS
+	var intel_panel := PanelContainer.new()
+	intel_panel.anchor_left = 0.80
+	intel_panel.anchor_right = 0.985
+	intel_panel.anchor_top = 0.145
+	intel_panel.anchor_bottom = 1.0
+	intel_panel.offset_top = 0
+	intel_panel.offset_bottom = -238
+	ui_root.add_child(intel_panel)
+	var intel_column := VBoxContainer.new()
+	intel_column.add_theme_constant_override("separation", 9)
+	intel_panel.add_child(intel_column)
+	var intel_heading := Label.new()
+	intel_heading.text = "⚑  SIEGE INTELLIGENCE"
+	intel_heading.add_theme_font_size_override("font_size", 13)
+	intel_heading.add_theme_color_override("font_color", Color(0.94, 0.75, 0.40))
+	intel_column.add_child(intel_heading)
+	var intel_rule := ColorRect.new()
+	intel_rule.custom_minimum_size = Vector2(0, 2)
+	intel_rule.color = Color(0.56, 0.40, 0.22, 0.95)
+	intel_column.add_child(intel_rule)
+	threat_summary_label = Label.new()
+	threat_summary_label.add_theme_font_size_override("font_size", 16)
+	threat_summary_label.add_theme_color_override("font_color", Color(0.96, 0.79, 0.49))
+	threat_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intel_column.add_child(threat_summary_label)
+	var threat_caption := Label.new()
+	threat_caption.text = "DEFENSIVE LINE"
+	threat_caption.add_theme_font_size_override("font_size", 10)
+	threat_caption.add_theme_color_override("font_color", Color(0.66, 0.70, 0.62))
+	intel_column.add_child(threat_caption)
+	threat_wall_label = Label.new()
+	threat_wall_label.add_theme_font_size_override("font_size", 12)
+	intel_column.add_child(threat_wall_label)
+	threat_gate_label = Label.new()
+	threat_gate_label.add_theme_font_size_override("font_size", 12)
+	intel_column.add_child(threat_gate_label)
+	var intel_rule_two := ColorRect.new()
+	intel_rule_two.custom_minimum_size = Vector2(0, 1)
+	intel_rule_two.color = Color(0.36, 0.34, 0.27, 0.9)
+	intel_column.add_child(intel_rule_two)
+	threat_order_label = Label.new()
+	threat_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	threat_order_label.add_theme_font_size_override("font_size", 11)
+	threat_order_label.add_theme_color_override("font_color", Color(0.79, 0.81, 0.71))
+	intel_column.add_child(threat_order_label)
+	var intel_tip := Label.new()
+	intel_tip.text = "Prepare the garrison before the next assault. Repair breaches from SIEGE."
+	intel_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intel_tip.add_theme_font_size_override("font_size", 10)
+	intel_tip.add_theme_color_override("font_color", Color(0.63, 0.68, 0.61))
+	intel_column.add_child(intel_tip)
 
 	# BOTTOM COMMAND DECK — BUILD / ARMY / RESEARCH / SIEGE
 	var dock := PanelContainer.new()
@@ -3134,7 +3191,20 @@ func _update_ui() -> void:
 		else:
 			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
 			objective_label.text = "📜 %d/%d  %s  %d/%d" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), campaign_objective_progress, int(current_objective.target)]
-	ui_label.text = "🪵 %d    🪨 %d    🪙 %d    🍖 %d    ⚙ %d    │    ⌂ %d    ⚔ %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size()]
+	ui_label.text = "🪵  %d     🪨  %d     🪙  %d     🍖  %d     ⚙  %d     │     🏘  %d     ⚔  %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size()]
+	if threat_summary_label != null:
+		threat_summary_label.text = "WAVE  %02d\n%s" % [wave_number, "UNDER ATTACK" if not enemies.is_empty() else "FRONT QUIET"]
+	if threat_wall_label != null:
+		var wall_current := 0.0
+		var wall_capacity := 0.0
+		for wall_value in wall_segments.values():
+			wall_current += float(wall_value.hp)
+			wall_capacity += WALL_SEGMENT_MAX_HP
+		threat_wall_label.text = "🧱 WALL   %d / %d" % [int(ceil(wall_current)), int(ceil(wall_capacity))]
+	if threat_gate_label != null:
+		threat_gate_label.text = "🚪 GATE   %d / %d" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
+	if threat_order_label != null:
+		threat_order_label.text = "ENEMIES: %d\nGARRISON: %d / 32\nKEEP: %d / 100" % [enemies.size(), soldiers.size(), core_health]
 	if technology_status_label != null:
 		var selected_technology := ""
 		if technology_option != null and technology_option.selected >= 0 and technology_option.selected < technology_option.item_count:
