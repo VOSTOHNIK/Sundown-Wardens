@@ -1850,7 +1850,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names}
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -1895,6 +1895,10 @@ func _load_game() -> void:
 	relic_names.clear()
 	for relic in parsed.get("relic_names", []):
 		relic_names.append(str(relic))
+	reward_pending = bool(parsed.get("reward_pending", false))
+	if reward_option != null:
+		reward_option.visible = reward_pending
+		reward_button.visible = reward_pending
 	route_seed = int(parsed.get("route_seed", 0))
 	if route_seed != 0:
 		_generate_random_route_from_seed(route_seed)
