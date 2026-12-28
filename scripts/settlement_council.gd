@@ -650,6 +650,8 @@ func record_resource_delta(resource_id: String, amount: int) -> void:
 		lifetime_food_spent += -amount
 
 func reset() -> void:
+	rng.randomize()
+	random_seed = int(rng.seed)
 	morale = 65.0
 	stability = 72.0
 	disease = 0.0
@@ -688,6 +690,7 @@ func reset() -> void:
 func save_state() -> Dictionary:
 	return {
 		"random_seed":random_seed,
+		"rng_state":rng.state,
 		"morale":morale,
 		"stability":stability,
 		"disease":disease,
@@ -721,6 +724,7 @@ func load_state(data: Dictionary) -> void:
 	if random_seed == 0:
 		random_seed = 10003
 	rng.seed = random_seed
+	rng.state = int(data.get("rng_state", rng.state))
 	morale = clampf(float(data.get("morale", 65.0)), 0.0, 100.0)
 	stability = clampf(float(data.get("stability", 72.0)), 0.0, 100.0)
 	disease = clampf(float(data.get("disease", 0.0)), 0.0, 100.0)
