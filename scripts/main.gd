@@ -215,6 +215,7 @@ func _create_world() -> void:
 	add_child(border)
 
 	_add_world_dressing()
+	_add_monster_camps()
 
 func _add_world_dressing() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -275,6 +276,98 @@ func _add_world_dressing() -> void:
 		log.position = Vector3(rng.randf_range(5.0, 24.0), 0.16, rng.randf_range(-27.0, 27.0))
 		log.rotation = Vector3(PI * 0.5, rng.randf_range(-0.5, 0.5), 0)
 		add_child(log)
+
+
+func _add_monster_camps() -> void:
+	var ash := StandardMaterial3D.new()
+	ash.albedo_color = Color(0.13, 0.11, 0.10)
+	ash.roughness = 1.0
+	var hide_mat := StandardMaterial3D.new()
+	hide_mat.albedo_color = Color(0.24, 0.13, 0.12)
+	var bone_mat := StandardMaterial3D.new()
+	bone_mat.albedo_color = Color(0.68, 0.60, 0.43)
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.albedo_color = Color(1.0, 0.31, 0.07)
+	ember_mat.emission_enabled = true
+	ember_mat.emission = Color(0.9, 0.12, 0.015)
+	var camp_positions := [Vector3(17.5, 0.0, -13.0), Vector3(23.0, 0.0, 0.0), Vector3(17.5, 0.0, 13.0)]
+	for camp_index in range(camp_positions.size()):
+		var camp_root := Node3D.new()
+		camp_root.position = camp_positions[camp_index]
+		add_child(camp_root)
+		var ash_ring := MeshInstance3D.new()
+		var ash_mesh := CylinderMesh.new()
+		ash_mesh.top_radius = 2.4
+		ash_mesh.bottom_radius = 2.6
+		ash_mesh.height = 0.035
+		ash_ring.mesh = ash_mesh
+		ash_ring.position.y = 0.02
+		ash_ring.material_override = ash
+		camp_root.add_child(ash_ring)
+		for tent_index in range(2):
+			var tent := MeshInstance3D.new()
+			var tent_mesh := ConeMesh.new()
+			tent_mesh.radius = 1.15
+			tent_mesh.height = 1.8
+			tent.mesh = tent_mesh
+			tent.position = Vector3(-1.0 + float(tent_index) * 2.0, 0.9, -0.75 if tent_index == 0 else 0.8)
+			tent.rotation.z = -0.12
+			tent.material_override = hide_mat
+			camp_root.add_child(tent)
+			var flap := MeshInstance3D.new()
+			var flap_mesh := BoxMesh.new()
+			flap_mesh.size = Vector3(0.72, 0.65, 0.06)
+			flap.mesh = flap_mesh
+			flap.position = tent.position + Vector3(0.0, -0.25, 0.88)
+			flap.material_override = bone_mat
+			camp_root.add_child(flap)
+		var fire_bed := MeshInstance3D.new()
+		var bed_mesh := CylinderMesh.new()
+		bed_mesh.top_radius = 0.58
+		bed_mesh.bottom_radius = 0.68
+		bed_mesh.height = 0.16
+		fire_bed.mesh = bed_mesh
+		fire_bed.position.y = 0.09
+		fire_bed.material_override = bone_mat
+		camp_root.add_child(fire_bed)
+		var fire := MeshInstance3D.new()
+		var fire_mesh := SphereMesh.new()
+		fire_mesh.radius = 0.28
+		fire_mesh.height = 0.72
+		fire.mesh = fire_mesh
+		fire.position.y = 0.42
+		fire.material_override = ember_mat
+		camp_root.add_child(fire)
+		for spike_index in range(6):
+			var angle := TAU * float(spike_index) / 6.0
+			var spike := MeshInstance3D.new()
+			var spike_mesh := PrismMesh.new()
+			spike_mesh.size = Vector3(0.16, 1.0, 0.16)
+			spike.mesh = spike_mesh
+			spike.position = Vector3(cos(angle) * 2.1, 0.48, sin(angle) * 2.1)
+			spike.rotation.z = -cos(angle) * 0.25
+			spike.rotation.x = sin(angle) * 0.25
+			spike.material_override = bone_mat
+			camp_root.add_child(spike)
+		var pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.035
+		pole_mesh.bottom_radius = 0.05
+		pole_mesh.height = 2.8
+		pole.mesh = pole_mesh
+		pole.position = Vector3(0.0, 1.4, -2.0)
+		pole.material_override = bone_mat
+		camp_root.add_child(pole)
+		var banner := MeshInstance3D.new()
+		var banner_mesh := BoxMesh.new()
+		banner_mesh.size = Vector3(0.10, 0.92, 0.62)
+		banner.mesh = banner_mesh
+		banner.position = Vector3(0.0, 2.15, -1.72)
+		var banner_mat := StandardMaterial3D.new()
+		banner_mat.albedo_color = Color(0.34, 0.08, 0.07) if camp_index != 1 else Color(0.48, 0.27, 0.10)
+		banner.material_override = banner_mat
+		camp_root.add_child(banner)
+
 
 func _add_terrain_zone(zone_size: Vector2, zone_position: Vector3, color: Color) -> void:
 	var zone := MeshInstance3D.new()
