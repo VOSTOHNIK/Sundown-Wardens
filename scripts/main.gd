@@ -41,6 +41,9 @@ const TOWER_STATS := {
 }
 
 var camera: Camera3D
+var climate_sun: DirectionalLight3D
+var climate_world_environment: WorldEnvironment
+var climate_sky_material: ProceduralSkyMaterial
 var camera_target := Vector3.ZERO
 var camera_distance := 25.0
 var placing_type := ""
@@ -520,27 +523,27 @@ func _create_camera() -> void:
 	add_child(camera)
 
 func _create_lighting() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -35, 0)
-	sun.light_energy = 1.25
-	sun.shadow_enabled = true
-	add_child(sun)
-	var world_env := WorldEnvironment.new()
+	climate_sun = DirectionalLight3D.new()
+	climate_sun.rotation_degrees = Vector3(-48, -35, 0)
+	climate_sun.light_energy = 1.25
+	climate_sun.shadow_enabled = true
+	add_child(climate_sun)
+	climate_world_environment = WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.055, 0.09, 0.13)
-	sky_mat.sky_horizon_color = Color(0.22, 0.25, 0.22)
-	sky_mat.ground_bottom_color = Color(0.035, 0.045, 0.04)
-	sky_mat.ground_horizon_color = Color(0.17, 0.19, 0.17)
-	sky.sky_material = sky_mat
+	climate_sky_material = ProceduralSkyMaterial.new()
+	climate_sky_material.sky_top_color = Color(0.055, 0.09, 0.13)
+	climate_sky_material.sky_horizon_color = Color(0.22, 0.25, 0.22)
+	climate_sky_material.ground_bottom_color = Color(0.035, 0.045, 0.04)
+	climate_sky_material.ground_horizon_color = Color(0.17, 0.19, 0.17)
+	sky.sky_material = climate_sky_material
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.55, 0.61, 0.58)
 	environment.ambient_light_energy = 0.55
-	world_env.environment = environment
-	add_child(world_env)
+	climate_world_environment.environment = environment
+	add_child(climate_world_environment)
 
 func _apply_strategy_ui_theme(root: Control) -> void:
 	UiTheme.apply(root)
@@ -2754,6 +2757,24 @@ func _create_ghost() -> void:
 	ghost.visible = false
 	add_child(ghost)
 
+func _update_climate_visuals(delta: float) -> void:
+	if world_climate == null:
+		return
+	var light_target := 1.25 * world_climate.get_ambient_strength()
+	if is_instance_valid(climate_sun):
+		climate_sun.light_energy = lerpf(climate_sun.light_energy, light_target, clampf(delta * 1.8, 0.0, 1.0))
+		climate_sun.light_color = Color.WHITE.lerp(world_climate.get_weather_color(), 0.22)
+		var day_ratio := world_climate.get_day_progress_ratio()
+		climate_sun.rotation_degrees.x = lerpf(-18.0, -68.0, day_ratio)
+		climate_sun.rotation_degrees.y = -35.0 + day_ratio * 190.0
+	if is_instance_valid(climate_world_environment) and climate_world_environment.environment != null:
+		var environment: Environment = climate_world_environment.environment
+		environment.ambient_light_color = Color(0.55, 0.61, 0.58).lerp(world_climate.get_sky_tint(), 0.28)
+	if climate_sky_material != null:
+		var tint := world_climate.get_sky_tint()
+		climate_sky_material.sky_top_color = Color(0.055, 0.09, 0.13).lerp(tint, 0.16)
+		climate_sky_material.sky_horizon_color = Color(0.22, 0.25, 0.22).lerp(tint, 0.30)
+
 func _process(delta: float) -> void:
 	if not game_started or pause_menu_open:
 		return
@@ -2779,6 +2800,7 @@ func _process(delta: float) -> void:
 		_update_ghost()
 	var game_delta := delta * game_speed
 	var climate_result: Dictionary = world_climate.advance(game_delta)
+	_update_climate_visuals(delta)
 	var council_snapshot := {"food":int(resources.food), "iron":int(resources.iron), "wave":wave_number, "population":population, "housing":_get_housing_capacity(), "pending_event":pending_settlement_event}
 	var council_result: Dictionary = settlement_council.advance(game_delta, world_climate, council_snapshot)
 	if not str(council_result.get("event_id", "")).is_empty() and pending_settlement_event.is_empty():
