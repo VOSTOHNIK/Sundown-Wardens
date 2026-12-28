@@ -1633,7 +1633,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army()]
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army()}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
