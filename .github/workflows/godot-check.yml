@@ -1,0 +1,67 @@
+name: Godot 4.8 validation
+
+on:
+  push:
+    branches:
+      - development
+  pull_request:
+    branches:
+      - development
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Import and launch project
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Godot 4.8
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: false
+          include-templates: false
+
+      - name: Show engine version
+        run: godot --version
+
+      - name: Import project resources
+        shell: bash
+        run: |
+          set +e
+          godot --headless --editor --path . --quit --verbose 2>&1 | tee godot-import.log
+          status=${PIPESTATUS[0]}
+          echo "GODOT_IMPORT_EXIT_CODE=$status" >> "$GITHUB_ENV"
+          exit "$status"
+
+      - name: Launch main project headlessly
+        if: success()
+        shell: bash
+        run: |
+          set +e
+          godot --headless --path . --quit --verbose 2>&1 | tee godot-run.log
+          status=${PIPESTATUS[0]}
+          echo "GODOT_RUN_EXIT_CODE=$status" >> "$GITHUB_ENV"
+          exit "$status"
+
+      - name: Upload Godot logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-validation-logs
+          path: |
+            godot-import.log
+            godot-run.log
+          if-no-files-found: warn
+          retention-days: 14
