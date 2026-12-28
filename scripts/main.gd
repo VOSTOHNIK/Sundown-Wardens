@@ -3018,7 +3018,8 @@ func _update_climate_visuals(delta: float) -> void:
 	var rain_strength := float(weather_data.get("rain", 0.0))
 	if is_instance_valid(rain_particles):
 		rain_particles.emitting = rain_strength > 0.08
-		rain_particles.amount_ratio = clampf(rain_strength, 0.0, 1.0)
+		# CPUParticles3D has no amount_ratio property; scale its live particle budget instead.
+		rain_particles.amount = maxi(1, int(round(280.0 * clampf(rain_strength, 0.0, 1.0))))
 		rain_particles.position = Vector3(camera_target.x, 14.0, camera_target.z)
 	if is_instance_valid(frost_particles):
 		var frost_active := str(world_climate.weather_id) == "frost"
