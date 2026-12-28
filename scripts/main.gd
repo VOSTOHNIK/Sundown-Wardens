@@ -2351,6 +2351,14 @@ func _spawn_enemy() -> void:
 	enemy.position = route[0]
 	add_child(enemy)
 	enemies.append({"node": enemy, "hp": hp, "max_hp": hp, "speed": speed, "path_index": 1, "path": route.duplicate(), "type": enemy_type, "hp_bar": hp_fill, "parts": monster_parts, "torso_base_y": monster_parts.torso.position.y, "elite": is_elite, "bleed_timer": 0.0, "bleed_tick": 0.0, "bleed_damage": 0.0, "slow_timer": 0.0, "armor_break_timer": 0.0})
+	if enemy_type == "siege_titan":
+		status_label.text = "SIEGE TITAN DETECTED! Prioritize siege targets and reinforce the breach."
+		_spawn_impact_effect(enemy.global_position + Vector3(0, 0.8, 0), Color(0.82, 0.22, 0.16), 1.9)
+		_spawn_debris_burst(enemy.global_position, Color(0.42, 0.28, 0.24), 8)
+	elif is_elite:
+		status_label.text = "ELITE CHAMPION ENTERING THE FIELD: %s." % enemy_type.replace("_", " ").to_upper()
+		_spawn_impact_effect(enemy.global_position + Vector3(0, 0.8, 0), Color(0.78, 0.26, 0.20), 1.35)
+	_update_ui()
 
 func _make_monster_model(root: Node3D, color: Color, body_scale: Vector3, enemy_type: String) -> Dictionary:
 	var skin := StandardMaterial3D.new()
