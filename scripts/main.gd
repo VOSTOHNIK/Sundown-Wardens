@@ -3018,6 +3018,55 @@ func _add_monster_armor_and_features(root: Node3D, kind: String, body_scale: Vec
 			root.set_meta("banner_flag", flag_node)
 
 
+	# Silhouette accents make each enemy readable at a glance from the isometric camera.
+	if kind == "siege_titan":
+		var chest_plate := BoxMesh.new()
+		chest_plate.size = Vector3(body_scale.x * 0.92, body_scale.y * 0.62, 0.20)
+		_building_detail(root, chest_plate, Vector3(0, body_scale.y * 1.18, body_scale.z * 0.60), armor, Vector3(-0.12, 0, 0))
+		for row in range(3):
+			for side in [-1.0, 1.0]:
+				var scale_plate := PrismMesh.new()
+				scale_plate.size = Vector3(0.30, 0.38, 0.16)
+				_building_detail(root, scale_plate, Vector3(side * (body_scale.x * 0.42 + float(row) * 0.05), body_scale.y * (0.72 + float(row) * 0.34), -body_scale.z * 0.50), armor, Vector3(0, 0, side * 0.22))
+		var core := SphereMesh.new()
+		core.radius = 0.16
+		core.height = 0.24
+		var core_mat := StandardMaterial3D.new()
+		core_mat.albedo_color = Color(0.95, 0.25, 0.08)
+		core_mat.emission_enabled = true
+		core_mat.emission = Color(0.75, 0.10, 0.025)
+		_building_detail(root, core, Vector3(0, body_scale.y * 1.20, body_scale.z * 0.73), core_mat)
+	elif kind == "armored":
+		var shield := BoxMesh.new()
+		shield.size = Vector3(0.58, 0.82, 0.16)
+		_building_detail(root, shield, Vector3(body_scale.x * 0.92, body_scale.y * 0.92, body_scale.z * 0.48), armor, Vector3(0, 0, -0.10))
+		var crest := PrismMesh.new()
+		crest.size = Vector3(0.34, 0.26, 0.20)
+		_building_detail(root, crest, Vector3(0, body_scale.y * 2.30, 0), bone, Vector3(0, 0, PI))
+	elif kind == "saboteur":
+		var satchel := BoxMesh.new()
+		satchel.size = Vector3(0.34, 0.38, 0.28)
+		_building_detail(root, satchel, Vector3(-body_scale.x * 0.72, body_scale.y * 0.82, -body_scale.z * 0.52), armor, Vector3(0.18, 0, -0.16))
+		var charge := SphereMesh.new()
+		charge.radius = 0.13
+		charge.height = 0.20
+		var charge_mat := StandardMaterial3D.new()
+		charge_mat.albedo_color = Color(1.0, 0.32, 0.08)
+		charge_mat.emission_enabled = true
+		charge_mat.emission = Color(0.75, 0.12, 0.02)
+		_building_detail(root, charge, Vector3(-body_scale.x * 0.72, body_scale.y * 0.82, -body_scale.z * 0.70), charge_mat)
+	elif kind == "runner":
+		for side in [-1.0, 1.0]:
+			var shin_guard := BoxMesh.new()
+			shin_guard.size = Vector3(0.18, 0.36, 0.24)
+			_building_detail(root, shin_guard, Vector3(side * body_scale.x * 0.30, body_scale.y * 0.26, body_scale.z * 0.32), armor, Vector3(-0.25, 0, side * 0.08))
+	elif kind == "brute":
+		for side in [-1.0, 1.0]:
+			var wrist_guard := BoxMesh.new()
+			wrist_guard.size = Vector3(0.30, 0.38, 0.34)
+			_building_detail(root, wrist_guard, Vector3(side * body_scale.x * 0.90, body_scale.y * 0.55, body_scale.z * 0.12), armor, Vector3(0, 0, side * 0.12))
+
+
 func _select_at_mouse() -> void:
 	var hit = _get_mouse_ground_position()
 	if hit == null: return
