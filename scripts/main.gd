@@ -94,6 +94,9 @@ var castle_health_label: Label
 var army_label: Label
 var build_category_option: OptionButton
 var build_option: OptionButton
+var build_card_grid: GridContainer
+var build_category_row: HBoxContainer
+var active_build_category := 0
 var recruit_option: OptionButton
 var soldiers: Array[Dictionary] = []
 var soldier_cooldowns: Dictionary = {}
@@ -512,19 +515,40 @@ func _create_ui() -> void:
 	heading.add_theme_font_size_override("font_size", 16)
 	column.add_child(heading)
 	var category_label := Label.new()
-	category_label.text = "Select construction category"
+	category_label.text = "CONSTRUCTION"
+	category_label.add_theme_font_size_override("font_size", 13)
 	column.add_child(category_label)
+	build_category_row = HBoxContainer.new()
+	build_category_row.add_theme_constant_override("separation", 6)
+	column.add_child(build_category_row)
+	var category_names := ["DEFENSE", "ECONOMY", "MILITARY", "TRAPS"]
+	for category_index in range(category_names.size()):
+		var category_button := Button.new()
+		category_button.text = category_names[category_index]
+		category_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		category_button.custom_minimum_size = Vector2(0, 34)
+		category_button.add_theme_font_size_override("font_size", 11)
+		category_button.pressed.connect(_on_build_category_selected.bind(category_index))
+		build_category_row.add_child(category_button)
+		build_category_buttons.append(category_button)
 	build_category_option = OptionButton.new()
 	build_category_option.add_item("Defenses & Towers", 0)
 	build_category_option.add_item("Economy & Industry", 1)
 	build_category_option.add_item("Military", 2)
 	build_category_option.add_item("Traps & Obstacles", 3)
 	build_category_option.item_selected.connect(_on_build_category_selected)
+	build_category_option.visible = false
 	column.add_child(build_category_option)
 	build_option = OptionButton.new()
 	build_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_option.item_selected.connect(_on_build_option_selected)
+	build_option.visible = false
 	column.add_child(build_option)
+	build_card_grid = GridContainer.new()
+	build_card_grid.columns = 4
+	build_card_grid.add_theme_constant_override("h_separation", 8)
+	build_card_grid.add_theme_constant_override("v_separation", 8)
+	column.add_child(build_card_grid)
 	_on_build_category_selected(0)
 	var build_hint := Label.new()
 	build_hint.text = "Choose a building, then click the map to place it. Press Esc to cancel."
@@ -758,7 +782,6 @@ func _claim_battle_reward() -> void:
 func _on_build_category_selected(index: int) -> void:
 	if build_option == null:
 		return
-	build_option.clear()
 	var categories := [
 		[["watchtower", "Watchtower"], ["archer_tower", "Archer Tower"], ["ballista_tower", "Ballista"], ["wall", "Outer Barricade"]],
 		[["lumber_camp", "Lumber Camp"], ["quarry", "Quarry"], ["farm", "Farm"], ["iron_mine", "Iron Mine"], ["market", "Market"], ["cottage", "Cottage"]],
@@ -767,18 +790,37 @@ func _on_build_category_selected(index: int) -> void:
 	]
 	if index < 0 or index >= categories.size():
 		return
+	active_build_category = index
+	build_category_option.select(index)
+	build_option.clear()
+	for child in build_card_grid.get_children():
+		child.queue_free()
+	build_buttons.clear()
+	var icon_map := {
+		"watchtower": "♜", "archer_tower": "➶", "ballista_tower": "⚒", "wall": "▤",
+		"lumber_camp": "♣", "quarry": "◆", "farm": "✦", "iron_mine": "⛏",
+		"market": "⚖", "cottage": "⌂", "barracks": "⚔", "spike_trap": "✥", "tar_pit": "◉"
+	}
 	for item in categories[index]:
 		var key: String = item[0]
+		var title: String = item[1]
 		var data: Dictionary = BUILDINGS[key]
-		build_option.add_item("%s  •  %d Wood / %d Stone / %d Gold" % [item[1], data.wood, data.stone, data.gold])
-		build_option.set_item_metadata(build_option.item_count - 1, key)
-	# OptionButton does not reliably select a newly populated first item.
-	# Select it explicitly so every category (including the single-item
-	# Military category) immediately enters placement mode.
+		var option_index := build_option.item_count
+		build_option.add_item("%s  •  %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold])
+		build_option.set_item_metadata(option_index, key)
+		var card := Button.new()
+		card.custom_minimum_size = Vector2(112, 104)
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.clip_text = true
+		card.text = "%s\n%s\n%d W  •  %d S  •  %d G" % [str(icon_map.get(key, "◆")), title, data.wood, data.stone, data.gold]
+		card.add_theme_font_size_override("font_size", 12)
+		card.add_theme_color_override("font_color", Color(0.91, 0.87, 0.74))
+		card.tooltip_text = "%s\nCost: %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold]
+		card.pressed.connect(_on_build_option_selected.bind(option_index))
+		build_card_grid.add_child(card)
+		build_buttons[key] = card
 	if build_option.item_count > 0:
 		build_option.select(0)
-		# During _create_ui(), the remaining HUD controls and placement ghost
-		# have not been created yet. Defer activation until _ready() completes.
 		if is_instance_valid(ghost):
 			_on_build_option_selected(0)
 	else:
