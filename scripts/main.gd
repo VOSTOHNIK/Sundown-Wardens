@@ -89,6 +89,9 @@ var breach_target_y := GATE_GRID_Y
 var wall_health_label: Label
 var castle_health_label: Label
 var army_label: Label
+var build_category_option: OptionButton
+var build_option: OptionButton
+var recruit_option: OptionButton
 var soldiers: Array[Dictionary] = []
 var soldier_cooldowns: Dictionary = {}
 const UNIT_DATA := {
@@ -271,133 +274,158 @@ func _create_lighting() -> void:
 func _create_ui() -> void:
 	var layer := CanvasLayer.new()
 	hud_layer = layer
+	layer.layer = 5
 	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(16, 16)
-	panel.custom_minimum_size = Vector2(405, 0)
-	layer.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 5)
-	panel.add_child(column)
 
+	# Compact strategy-game resource bar.
+	var resource_panel := PanelContainer.new()
+	resource_panel.anchor_left = 0.5
+	resource_panel.anchor_right = 0.5
+	resource_panel.offset_left = -390
+	resource_panel.offset_right = 390
+	resource_panel.offset_top = 12
+	resource_panel.offset_bottom = 82
+	layer.add_child(resource_panel)
+	var resource_margin := MarginContainer.new()
+	resource_margin.add_theme_constant_override("margin_left", 12)
+	resource_margin.add_theme_constant_override("margin_right", 12)
+	resource_margin.add_theme_constant_override("margin_top", 6)
+	resource_margin.add_theme_constant_override("margin_bottom", 6)
+	resource_panel.add_child(resource_margin)
 	ui_label = Label.new()
-	ui_label.add_theme_font_size_override("font_size", 17)
-	column.add_child(ui_label)
+	ui_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui_label.add_theme_font_size_override("font_size", 15)
+	resource_margin.add_child(ui_label)
 
-	var heading := Label.new()
-	heading.text = "CONSTRUCTION"
-	heading.add_theme_font_size_override("font_size", 13)
-	column.add_child(heading)
+	# Left-side command dock with contextual dropdowns.
+	var dock := PanelContainer.new()
+	dock.position = Vector2(16, 96)
+	dock.custom_minimum_size = Vector2(340, 0)
+	dock.size = Vector2(340, 640)
+	layer.add_child(dock)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(320, 620)
+	dock.add_child(scroll)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 7)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
 
-	var grid := GridContainer.new()
-	grid.columns = 3
-	column.add_child(grid)
-	_add_build_button(grid, "watchtower", "Watchtower")
-	_add_build_button(grid, "archer_tower", "Archer Tower")
-	_add_build_button(grid, "ballista_tower", "Ballista")
-	_add_build_button(grid, "lumber_camp", "Lumber Camp")
-	_add_build_button(grid, "quarry", "Quarry")
-	_add_build_button(grid, "farm", "Farm")
-	_add_build_button(grid, "iron_mine", "Iron Mine")
-	_add_build_button(grid, "market", "Market")
-	_add_build_button(grid, "barracks", "Barracks")
-	_add_build_button(grid, "wall", "Outer Barricade")
-	_add_build_button(grid, "spike_trap", "Spike Trap")
-	_add_build_button(grid, "tar_pit", "Tar Pit")
+	var construction_heading := Label.new()
+	construction_heading.text = "BUILD MENU"
+	construction_heading.add_theme_font_size_override("font_size", 16)
+	column.add_child(construction_heading)
+	var category_label := Label.new()
+	category_label.text = "Building category"
+	column.add_child(category_label)
+	build_category_option = OptionButton.new()
+	build_category_option.add_item("Defenses & Towers", 0)
+	build_category_option.add_item("Economy & Industry", 1)
+	build_category_option.add_item("Military", 2)
+	build_category_option.add_item("Traps & Obstacles", 3)
+	build_category_option.item_selected.connect(_on_build_category_selected)
+	column.add_child(build_category_option)
+	build_option = OptionButton.new()
+	build_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	build_option.item_selected.connect(_on_build_option_selected)
+	column.add_child(build_option)
+	var build_hint := Label.new()
+	build_hint.text = "Choose a category and structure, then click the map to place it. Esc cancels."
+	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	build_hint.add_theme_font_size_override("font_size", 12)
+	column.add_child(build_hint)
+	_on_build_category_selected(0)
 
+	var separator := HSeparator.new()
+	column.add_child(separator)
 	selection_label = Label.new()
 	selection_label.text = "No building selected"
 	column.add_child(selection_label)
 	building_info_label = Label.new()
-	building_info_label.text = "Select a tower to inspect its combat statistics."
+	building_info_label.text = "Select a structure on the map to inspect it."
 	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	building_info_label.add_theme_font_size_override("font_size", 12)
 	column.add_child(building_info_label)
 	var actions := HBoxContainer.new()
 	column.add_child(actions)
 	var upgrade_button := Button.new()
-	upgrade_button.text = "Upgrade selected"
+	upgrade_button.text = "Upgrade"
+	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	upgrade_button.pressed.connect(_upgrade_selected)
 	actions.add_child(upgrade_button)
 	var sell_button := Button.new()
-	sell_button.text = "Sell selected"
+	sell_button.text = "Sell"
+	sell_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sell_button.pressed.connect(_sell_selected)
 	actions.add_child(sell_button)
 	var cancel_button := Button.new()
-	cancel_button.text = "Cancel build"
+	cancel_button.text = "Cancel"
 	cancel_button.pressed.connect(_cancel_build)
 	actions.add_child(cancel_button)
 
+	column.add_child(HSeparator.new())
 	var army_heading := Label.new()
-	army_heading.text = "ARMY RECRUITMENT (requires a Barracks)"
+	army_heading.text = "RECRUITMENT"
+	army_heading.add_theme_font_size_override("font_size", 16)
 	column.add_child(army_heading)
 	army_label = Label.new()
-	army_label.text = "Army: 0 soldiers"
+	army_label.text = "Garrison: 0 / 24"
 	column.add_child(army_label)
-	var recruit_grid := GridContainer.new()
-	recruit_grid.columns = 2
-	column.add_child(recruit_grid)
+	recruit_option = OptionButton.new()
+	recruit_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for unit_key in UNIT_DATA.keys():
-		var recruit_button := Button.new()
 		var unit_cost: Dictionary = UNIT_DATA[unit_key]
-		recruit_button.text = "%s\n%dF / %dI / %dG" % [unit_key.capitalize(), unit_cost.food, unit_cost.iron, unit_cost.gold]
-		recruit_button.custom_minimum_size = Vector2(150, 42)
-		recruit_button.pressed.connect(_recruit_unit.bind(str(unit_key)))
-		recruit_grid.add_child(recruit_button)
+		recruit_option.add_item("%s  •  %d Food / %d Iron / %d Gold" % [unit_cost.title, unit_cost.food, unit_cost.iron, unit_cost.gold])
+		recruit_option.set_item_metadata(recruit_option.item_count - 1, str(unit_key))
+	column.add_child(recruit_option)
+	var recruit_button := Button.new()
+	recruit_button.text = "Recruit selected unit"
+	recruit_button.pressed.connect(_recruit_selected_unit)
+	column.add_child(recruit_button)
 
-	var save_row := HBoxContainer.new()
-	column.add_child(save_row)
-	var save_button := Button.new()
-	save_button.text = "Save"
-	save_button.pressed.connect(_save_game)
-	save_row.add_child(save_button)
-	var load_button := Button.new()
-	load_button.text = "Load"
-	load_button.pressed.connect(_load_game)
-	save_row.add_child(load_button)
-
-	status_label = Label.new()
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(status_label)
-	hint_label = Label.new()
-	hint_label.text = "WASD / arrows: move • Wheel: zoom\nClick: place/select • Esc: cancel\nSelect a tower to view its stats. Towers fire visible projectiles."
-	hint_label.add_theme_font_size_override("font_size", 12)
-	column.add_child(hint_label)
-
-	var combat_row := HBoxContainer.new()
-	column.add_child(combat_row)
+	column.add_child(HSeparator.new())
+	var campaign_heading := Label.new()
+	campaign_heading.text = "SIEGE COMMAND"
+	campaign_heading.add_theme_font_size_override("font_size", 16)
+	column.add_child(campaign_heading)
+	combat_label = Label.new()
+	column.add_child(combat_label)
 	var wave_button := Button.new()
 	wave_button.text = "Start next wave"
 	wave_button.pressed.connect(_start_wave)
-	combat_row.add_child(wave_button)
-	combat_label = Label.new()
-	combat_label.text = "Wave 0 • Core: 100 HP"
-	combat_row.add_child(combat_label)
-	var siege_row := HBoxContainer.new()
-	column.add_child(siege_row)
+	column.add_child(wave_button)
 	gate_health_label = Label.new()
-	gate_health_label.text = "Main gate: 450 / 450 HP"
-	siege_row.add_child(gate_health_label)
+	column.add_child(gate_health_label)
 	var repair_gate_button := Button.new()
-	repair_gate_button.text = "Repair gate (30W / 25S)"
+	repair_gate_button.text = "Repair main gate  •  30 Wood / 25 Stone"
 	repair_gate_button.pressed.connect(_repair_gate)
-	siege_row.add_child(repair_gate_button)
-	var wall_row := HBoxContainer.new()
-	column.add_child(wall_row)
+	column.add_child(repair_gate_button)
 	wall_health_label = Label.new()
-	wall_health_label.text = "Wall: 0 HP"
-	wall_row.add_child(wall_health_label)
-	castle_health_label = Label.new()
-	castle_health_label.text = "Castle Keep: 100 HP"
-	column.add_child(castle_health_label)
+	column.add_child(wall_health_label)
 	var repair_wall_button := Button.new()
-	repair_wall_button.text = "Repair wall (8W / 12S)"
+	repair_wall_button.text = "Repair wall  •  8 Wood / 12 Stone"
 	repair_wall_button.pressed.connect(_repair_wall)
-	wall_row.add_child(repair_wall_button)
+	column.add_child(repair_wall_button)
+	castle_health_label = Label.new()
+	column.add_child(castle_health_label)
+
+	column.add_child(HSeparator.new())
+	var management_row := HBoxContainer.new()
+	column.add_child(management_row)
+	var save_button := Button.new()
+	save_button.text = "Save"
+	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save_button.pressed.connect(_save_game)
+	management_row.add_child(save_button)
+	var load_button := Button.new()
+	load_button.text = "Load"
+	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	load_button.pressed.connect(_load_game)
+	management_row.add_child(load_button)
 	var speed_row := HBoxContainer.new()
 	column.add_child(speed_row)
 	var speed_caption := Label.new()
-	speed_caption.text = "Game speed:"
+	speed_caption.text = "Speed"
 	speed_row.add_child(speed_caption)
 	for speed_value in [1.0, 2.0, 3.0, 4.0, 5.0]:
 		var speed_button := Button.new()
@@ -405,1342 +433,60 @@ func _create_ui() -> void:
 		speed_button.pressed.connect(_set_game_speed.bind(speed_value))
 		speed_row.add_child(speed_button)
 	speed_label = Label.new()
-	speed_label.text = "Current: x1"
 	speed_row.add_child(speed_label)
+	status_label = Label.new()
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(status_label)
+	hint_label = Label.new()
+	hint_label.text = "WASD / arrows: move • Mouse wheel: zoom\nClick: place or select • Esc: cancel"
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.add_theme_font_size_override("font_size", 11)
+	column.add_child(hint_label)
 
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.2"
-	footer.position = Vector2(16, 872)
-	footer.add_theme_font_size_override("font_size", 12)
+	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.3"
+	footer.anchor_top = 1.0
+	footer.anchor_bottom = 1.0
+	footer.offset_left = 16
+	footer.offset_top = -28
+	footer.offset_bottom = -8
+	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
 	layer.add_child(footer)
 
-func _create_menu() -> void:
-	menu_layer = CanvasLayer.new()
-	menu_layer.layer = 20
-	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(menu_layer)
-	menu_root = Control.new()
-	menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu_root.process_mode = Node.PROCESS_MODE_ALWAYS
-	menu_layer.add_child(menu_root)
-	var shade := ColorRect.new()
-	shade.color = Color(0.025, 0.045, 0.05, 0.92)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu_root.add_child(shade)
-
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu_root.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(430, 0)
-	center.add_child(panel)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 30)
-	margin.add_theme_constant_override("margin_right", 30)
-	margin.add_theme_constant_override("margin_top", 28)
-	margin.add_theme_constant_override("margin_bottom", 28)
-	panel.add_child(margin)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
-	margin.add_child(column)
-
-	menu_title = Label.new()
-	menu_title.text = "S U N D O W N   W A R D E N S"
-	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu_title.add_theme_font_size_override("font_size", 25)
-	menu_title.add_theme_color_override("font_color", Color(0.86, 0.78, 0.57))
-	column.add_child(menu_title)
-
-	var subtitle := Label.new()
-	subtitle.text = "THE LAST LIGHT OF THE FRONTIER"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 11)
-	subtitle.add_theme_color_override("font_color", Color(0.63, 0.69, 0.64))
-	column.add_child(subtitle)
-
-	menu_buttons_box = VBoxContainer.new()
-	menu_buttons_box.add_theme_constant_override("separation", 8)
-	column.add_child(menu_buttons_box)
-	_menu_button(menu_buttons_box, "Continue", _menu_continue)
-	_menu_button(menu_buttons_box, "New settlement", _menu_new_game)
-	_menu_button(menu_buttons_box, "Load game", _menu_load)
-	_menu_button(menu_buttons_box, "Settings", _menu_settings)
-	_menu_button(menu_buttons_box, "Credits", _menu_credits)
-	_menu_button(menu_buttons_box, "Quit", _menu_quit)
-
-	settings_box = VBoxContainer.new()
-	settings_box.visible = false
-	settings_box.add_theme_constant_override("separation", 8)
-	column.add_child(settings_box)
-	var settings_heading := Label.new()
-	settings_heading.text = "SETTINGS"
-	settings_heading.add_theme_font_size_override("font_size", 18)
-	settings_box.add_child(settings_heading)
-	var volume_label := Label.new()
-	volume_label.text = "Master volume"
-	settings_box.add_child(volume_label)
-	master_volume_slider = HSlider.new()
-	master_volume_slider.min_value = 0.0
-	master_volume_slider.max_value = 1.0
-	master_volume_slider.step = 0.05
-	master_volume_slider.value = db_to_linear(AudioServer.get_bus_volume_db(0))
-	master_volume_slider.value_changed.connect(_set_master_volume)
-	settings_box.add_child(master_volume_slider)
-	fullscreen_toggle = CheckButton.new()
-	fullscreen_toggle.text = "Fullscreen"
-	fullscreen_toggle.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-	fullscreen_toggle.toggled.connect(_set_fullscreen)
-	settings_box.add_child(fullscreen_toggle)
-	var resolution_label := Label.new()
-	resolution_label.text = "Window resolution"
-	settings_box.add_child(resolution_label)
-	resolution_option = OptionButton.new()
-	resolution_option.add_item("1280 × 720", 0)
-	resolution_option.add_item("1600 × 900", 1)
-	resolution_option.add_item("1920 × 1080", 2)
-	resolution_option.item_selected.connect(_set_resolution)
-	resolution_option.select(0)
-	settings_box.add_child(resolution_option)
-	_menu_button(settings_box, "Back", _menu_back_from_settings)
-	credits_label = Label.new()
-	credits_label.text = "Sundown Wardens\\nOriginal indie strategy prototype\\nGodot 4.8\\nOriginal code and placeholder art"
-	credits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	credits_label.visible = false
-	column.add_child(credits_label)
-	credits_back_button = Button.new()
-	credits_back_button.text = "Back"
-	credits_back_button.custom_minimum_size = Vector2(330, 42)
-	credits_back_button.pressed.connect(_menu_back_from_credits)
-	credits_back_button.visible = false
-	column.add_child(credits_back_button)
-
-	menu_root.visible = true
-	hud_layer.visible = false
-
-func _menu_button(parent: Control, caption: String, callback: Callable) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(330, 42)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(callback)
-	parent.add_child(button)
-
-func _show_menu(title: String, paused: bool) -> void:
-	pause_menu_open = paused
-	menu_title.text = title
-	menu_buttons_box.visible = true
-	settings_box.visible = false
-	credits_label.visible = false
-	credits_back_button.visible = false
-	menu_root.visible = true
-	hud_layer.visible = false
-	if paused:
-		get_tree().paused = true
-	else:
-		get_tree().paused = false
-
-func _menu_continue() -> void:
-	game_started = true
-	pause_menu_open = false
-	get_tree().paused = false
-	menu_root.visible = false
-	hud_layer.visible = true
-
-func _menu_new_game() -> void:
-	get_tree().paused = false
-	for entry in buildings:
-		var old_node: Node3D = entry.node
-		if is_instance_valid(old_node):
-			old_node.queue_free()
-	for enemy_data in enemies:
-		var old_enemy: Node3D = enemy_data.node
-		if is_instance_valid(old_enemy):
-			old_enemy.queue_free()
-	for shot_data in projectiles:
-		var old_shot: Node3D = shot_data.node
-		if is_instance_valid(old_shot):
-			old_shot.queue_free()
-	buildings.clear()
-	enemies.clear()
-	projectiles.clear()
-	placed_cells.clear()
-	tower_cooldowns.clear()
-	selected_index = -1
-	placing_type = ""
-	game_speed = 1.0
-	if speed_label != null: speed_label.text = "Current: x1"
-	_clear_route_visuals()
-	gate_hp = GATE_MAX_HP
-	_refresh_gate_visual()
-	for wall_y in wall_segments.keys():
-		_set_wall_segment_hp(int(wall_y), WALL_SEGMENT_MAX_HP)
-	breach_target_y = GATE_GRID_Y
-	_generate_random_route()
-	resources = {"wood": 120, "stone": 90, "gold": 35, "food": 45, "iron": 0}
-	core_health = 100
-	wave_number = 0
-	wave_active = false
-	wave_spawn_left = 0
-	wave_spawn_index = 0
-	status_label.text = "A new settlement awaits."
-	game_started = true
-	_menu_continue()
-	_update_ui()
-
-func _menu_load() -> void:
-	get_tree().paused = false
-	_load_game()
-	if status_label.text == "Save loaded.":
-		game_started = true
-		_menu_continue()
-	else:
-		menu_title.text = "NO SAVE FOUND"
-		menu_buttons_box.visible = true
-
-func _menu_settings() -> void:
-	menu_buttons_box.visible = false
-	settings_box.visible = true
-	credits_label.visible = false
-	credits_back_button.visible = false
-
-func _menu_back_from_settings() -> void:
-	settings_box.visible = false
-	menu_buttons_box.visible = true
-
-func _menu_credits() -> void:
-	menu_title.text = "CREDITS"
-	menu_buttons_box.visible = false
-	settings_box.visible = false
-	credits_label.visible = true
-	credits_back_button.visible = true
-
-func _menu_back_from_credits() -> void:
-	credits_label.visible = false
-	credits_back_button.visible = false
-	menu_title.text = "S U N D O W N   W A R D E N S"
-	menu_buttons_box.visible = true
-
-func _menu_quit() -> void:
-	get_tree().quit()
-
-func _set_master_volume(value: float) -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.001)))
-
-func _set_fullscreen(enabled: bool) -> void:
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED)
-
-func _set_resolution(index: int) -> void:
-	var sizes := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
-	if index >= 0 and index < sizes.size():
-		DisplayServer.window_set_size(sizes[index])
-
-func _add_build_button(parent: GridContainer, key: String, title: String) -> void:
-	var button := Button.new()
-	var data: Dictionary = BUILDINGS[key]
-	button.text = "%s\n%dW / %dS" % [title, data.wood, data.stone]
-	button.custom_minimum_size = Vector2(122, 48)
-	button.pressed.connect(_select_building.bind(key))
-	parent.add_child(button)
-	build_buttons[key] = button
-
-func _create_core() -> void:
-	core_node = Node3D.new()
-	core_node.name = "SettlementCore"
-	var plinth := MeshInstance3D.new()
-	var plinth_mesh := CylinderMesh.new()
-	plinth_mesh.top_radius = 1.8
-	plinth_mesh.bottom_radius = 2.0
-	plinth_mesh.height = 0.65
-	plinth.mesh = plinth_mesh
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color(0.35, 0.38, 0.34)
-	plinth.material_override = stone_mat
-	plinth.position.y = 0.32
-	core_node.add_child(plinth)
-	var keep := MeshInstance3D.new()
-	var keep_mesh := BoxMesh.new()
-	keep_mesh.size = Vector3(1.7, 2.5, 1.7)
-	keep.mesh = keep_mesh
-	keep.position.y = 1.55
-	var keep_mat := StandardMaterial3D.new()
-	keep_mat.albedo_color = Color(0.48, 0.39, 0.27)
-	keep.material_override = keep_mat
-	core_node.add_child(keep)
-	var roof := MeshInstance3D.new()
-	var roof_mesh := PrismMesh.new()
-	roof_mesh.size = Vector3(2.2, 1.0, 2.2)
-	roof.mesh = roof_mesh
-	roof.position.y = 3.25
-	var roof_mat := StandardMaterial3D.new()
-	roof_mat.albedo_color = Color(0.28, 0.16, 0.13)
-	roof.material_override = roof_mat
-	core_node.add_child(roof)
-	core_node.position = Vector3(-22.0, 0.0, 0.0)
-	add_child(core_node)
-
-func _has_barracks() -> bool:
-	for entry in buildings:
-		if str(entry.type) == "barracks":
-			return true
-	return false
-
-func _recruit_unit(unit_type: String) -> void:
-	if not _has_barracks():
-		status_label.text = "Build a Barracks before recruiting soldiers."
+func _on_build_category_selected(index: int) -> void:
+	if build_option == null:
 		return
-	if soldiers.size() >= 24:
-		status_label.text = "The garrison is full (24 soldiers)."
+	build_option.clear()
+	var categories := [
+		[["watchtower", "Watchtower"], ["archer_tower", "Archer Tower"], ["ballista_tower", "Ballista"], ["wall", "Outer Barricade"]],
+		[["lumber_camp", "Lumber Camp"], ["quarry", "Quarry"], ["farm", "Farm"], ["iron_mine", "Iron Mine"], ["market", "Market"]],
+		[["barracks", "Barracks"]],
+		[["spike_trap", "Spike Trap"], ["tar_pit", "Tar Pit"]]
+	]
+	if index < 0 or index >= categories.size():
 		return
-	if not UNIT_DATA.has(unit_type):
+	for item in categories[index]:
+		var key: String = item[0]
+		var data: Dictionary = BUILDINGS[key]
+		build_option.add_item("%s  •  %d Wood / %d Stone" % [item[1], data.wood, data.stone])
+		build_option.set_item_metadata(build_option.item_count - 1, key)
+
+func _on_build_option_selected(index: int) -> void:
+	if index < 0 or index >= build_option.item_count:
 		return
-	var cost: Dictionary = UNIT_DATA[unit_type]
-	if int(resources.food) < int(cost.food) or int(resources.iron) < int(cost.iron) or int(resources.gold) < int(cost.gold):
-		status_label.text = "Not enough food, iron or gold to recruit this unit."
+	_select_building(str(build_option.get_item_metadata(index)))
+
+func _recruit_selected_unit() -> void:
+	if recruit_option == null or recruit_option.item_count == 0:
 		return
-	resources.food -= int(cost.food)
-	resources.iron -= int(cost.iron)
-	resources.gold -= int(cost.gold)
-	_add_soldier(unit_type)
-	status_label.text = "%s recruited." % str(cost.title)
-	_update_ui()
-
-func _add_soldier(unit_type: String) -> void:
-	if not UNIT_DATA.has(unit_type):
-		return
-	var stats: Dictionary = UNIT_DATA[unit_type]
-	var index := soldiers.size()
-	var soldier := Node3D.new()
-	soldier.name = str(stats.title) + "_" + str(index + 1)
-	var armor := StandardMaterial3D.new()
-	armor.albedo_color = Color(0.42, 0.48, 0.55) if unit_type == "knight" else (Color(0.34, 0.39, 0.30) if unit_type == "spearman" else Color(0.40, 0.30, 0.22))
-	var body := MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.22 if unit_type != "knight" else 0.28
-	body_mesh.height = 1.15 if unit_type != "knight" else 1.4
-	body.mesh = body_mesh
-	body.position.y = 0.72
-	body.material_override = armor
-	soldier.add_child(body)
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.2
-	head.mesh = head_mesh
-	head.position.y = 1.48
-	head.material_override = _make_unshaded(Color(0.65, 0.48, 0.34))
-	soldier.add_child(head)
-	var weapon := MeshInstance3D.new()
-	var weapon_mesh := BoxMesh.new()
-	weapon_mesh.size = Vector3(0.08, 0.85, 0.08) if unit_type != "archer" else Vector3(0.10, 0.65, 0.10)
-	weapon.mesh = weapon_mesh
-	weapon.position = Vector3(0.34, 0.9, 0.0)
-	weapon.material_override = _make_unshaded(Color(0.72, 0.68, 0.55))
-	soldier.add_child(weapon)
-	var slot := index % 8
-	var row := int(index / 8)
-	soldier.position = Vector3(-17.0 + float(row) * 1.0, 0.0, -7.0 + float(slot) * 1.8)
-	add_child(soldier)
-	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp)})
-	soldier_cooldowns[index] = randf_range(0.0, 0.4)
-
-func _clear_soldiers() -> void:
-	for soldier_data in soldiers:
-		var node: Node3D = soldier_data.node
-		if is_instance_valid(node) and node.is_inside_tree():
-			node.queue_free()
-	soldiers.clear()
-	soldier_cooldowns.clear()
-
-func _get_saved_army() -> Array[String]:
-	var saved: Array[String] = []
-	for soldier_data in soldiers:
-		saved.append(str(soldier_data.type))
-	return saved
-
-func _update_soldiers(delta: float) -> void:
-	for i in range(soldiers.size()):
-		var soldier_data: Dictionary = soldiers[i]
-		var stats: Dictionary = UNIT_DATA[str(soldier_data.type)]
-		var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
-		if cooldown > 0.0:
-			soldier_cooldowns[i] = cooldown
-			continue
-		var soldier_node: Node3D = soldier_data.node
-		var target_index := -1
-		var best_distance := float(stats.range)
-		for enemy_index in range(enemies.size()):
-			var enemy_node: Node3D = enemies[enemy_index].node
-			var distance := Vector2(soldier_node.position.x - enemy_node.position.x, soldier_node.position.z - enemy_node.position.z).length()
-			if distance < best_distance:
-				best_distance = distance
-				target_index = enemy_index
-		if target_index >= 0:
-			var target_data: Dictionary = enemies[target_index]
-			target_data.hp = float(target_data.hp) - float(stats.damage)
-			enemies[target_index] = target_data
-			var target_node: Node3D = target_data.node
-			if float(target_data.hp) <= 0.0:
-				_remove_enemy(target_index)
-			soldier_cooldowns[i] = float(stats.interval)
-		else:
-			soldier_cooldowns[i] = 0.25
-
-func _start_wave() -> void:
-	if wave_active or core_health <= 0:
-		return
-	wave_number += 1
-	wave_active = true
-	wave_spawn_left = 4 + wave_number * 2
-	wave_spawn_timer = 0.25
-	status_label.text = "Wave %d is approaching!" % wave_number
-	_update_ui()
-
-func _update_wave_spawning(delta: float) -> void:
-	if not wave_active:
-		return
-	if wave_spawn_left <= 0:
-		return
-	wave_spawn_timer -= delta
-	if wave_spawn_timer <= 0.0:
-		_spawn_enemy()
-		wave_spawn_left -= 1
-		wave_spawn_timer = maxf(0.65, 1.5 - float(wave_number) * 0.04)
-
-func _spawn_enemy() -> void:
-	var enemy_type := "raider"
-	var cycle := wave_spawn_index % 6
-	if wave_number >= 5 and wave_number % 5 == 0 and wave_spawn_index == 0:
-		enemy_type = "siege_titan"
-	elif wave_number >= 3 and cycle == 5:
-		enemy_type = "saboteur"
-	elif wave_number >= 4 and cycle == 1:
-		enemy_type = "armored"
-	elif wave_number >= 2 and cycle == 2:
-		enemy_type = "runner"
-	elif wave_number >= 3 and cycle == 4:
-		enemy_type = "brute"
-	wave_spawn_index += 1
-	var enemy := Node3D.new()
-	enemy.name = enemy_type.capitalize()
-	var hp := 42.0 + float(wave_number - 1) * 10.0
-	var speed := 2.0 + minf(float(wave_number) * 0.05, 0.7)
-	var color := Color(0.34, 0.39, 0.27)
-	var body_scale := Vector3(0.72, 0.9, 0.48)
-	match enemy_type:
-		"runner":
-			hp *= 0.58
-			speed *= 1.75
-			color = Color(0.68, 0.43, 0.18)
-			body_scale = Vector3(0.52, 0.72, 0.4)
-		"brute":
-			hp *= 2.8
-			speed *= 0.58
-			color = Color(0.27, 0.25, 0.34)
-			body_scale = Vector3(1.05, 1.12, 0.72)
-		"saboteur":
-			hp *= 0.9
-			speed *= 1.12
-			color = Color(0.66, 0.29, 0.18)
-			body_scale = Vector3(0.68, 0.88, 0.48)
-		"armored":
-			hp *= 2.0
-			speed *= 0.72
-			color = Color(0.38, 0.43, 0.49)
-			body_scale = Vector3(0.88, 1.0, 0.62)
-		"siege_titan":
-			hp *= 5.5
-			speed *= 0.42
-			color = Color(0.30, 0.20, 0.25)
-			body_scale = Vector3(1.55, 1.65, 1.05)
-		_:
-			body_scale = Vector3(0.72, 0.9, 0.48)
-	var monster_parts := _make_monster_model(enemy, color, body_scale, enemy_type)
-
-	var hp_back := MeshInstance3D.new()
-	var back_mesh := BoxMesh.new()
-	back_mesh.size = Vector3(1.15, 0.11, 0.08)
-	hp_back.mesh = back_mesh
-	var model_height := body_scale.y * 2.2
-	hp_back.position = Vector3(0, model_height + 0.35, 0)
-	hp_back.material_override = _make_unshaded(Color(0.16, 0.08, 0.07))
-	enemy.add_child(hp_back)
-	var hp_fill := MeshInstance3D.new()
-	var fill_mesh := BoxMesh.new()
-	fill_mesh.size = Vector3(1.1, 0.075, 0.09)
-	hp_fill.mesh = fill_mesh
-	hp_fill.position = Vector3(0, model_height + 0.36, 0)
-	hp_fill.material_override = _make_unshaded(Color(0.25, 0.82, 0.34))
-	enemy.add_child(hp_fill)
-
-	var route := _enemy_path_points()
-	enemy.position = route[0]
-	add_child(enemy)
-	enemies.append({"node": enemy, "hp": hp, "max_hp": hp, "speed": speed, "path_index": 1, "path": route.duplicate(), "type": enemy_type, "hp_bar": hp_fill, "parts": monster_parts, "torso_base_y": monster_parts.torso.position.y})
-
-func _make_monster_model(root: Node3D, color: Color, body_scale: Vector3, enemy_type: String) -> Dictionary:
-	var skin := StandardMaterial3D.new()
-	skin.albedo_color = color
-	skin.roughness = 0.92
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = color.darkened(0.38)
-	var eye_mat := StandardMaterial3D.new()
-	eye_mat.albedo_color = Color(1.0, 0.55, 0.16)
-	eye_mat.emission_enabled = true
-	eye_mat.emission = Color(0.55, 0.16, 0.025)
-
-	var torso := MeshInstance3D.new()
-	var torso_mesh := CapsuleMesh.new()
-	torso_mesh.radius = body_scale.x * 0.48
-	torso_mesh.height = body_scale.y * 1.65
-	torso.mesh = torso_mesh
-	torso.position.y = body_scale.y * 0.92
-	torso.material_override = skin
-	root.add_child(torso)
-
-	var head := MeshInstance3D.new()
-	var head_mesh := SphereMesh.new()
-	head_mesh.radius = body_scale.x * 0.36
-	head_mesh.height = body_scale.x * 0.72
-	head.mesh = head_mesh
-	head.position = Vector3(0, body_scale.y * 1.9, 0)
-	head.material_override = skin
-	root.add_child(head)
-
-	for side in [-1.0, 1.0]:
-		var eye := MeshInstance3D.new()
-		var eye_mesh := SphereMesh.new()
-		eye_mesh.radius = 0.075 if enemy_type != "brute" else 0.11
-		eye.mesh = eye_mesh
-		eye.position = Vector3(side * body_scale.x * 0.16, body_scale.y * 1.95, body_scale.z * 0.34)
-		eye.material_override = eye_mat
-		root.add_child(eye)
-
-	var arms: Array[Node3D] = []
-	for side in [-1.0, 1.0]:
-		var arm := MeshInstance3D.new()
-		var arm_mesh := CapsuleMesh.new()
-		arm_mesh.radius = 0.15 if enemy_type != "brute" else 0.24
-		arm_mesh.height = body_scale.y * 0.95
-		arm.mesh = arm_mesh
-		arm.position = Vector3(side * body_scale.x * 0.72, body_scale.y * 0.9, 0)
-		arm.rotation.z = side * -0.22
-		arm.material_override = dark
-		root.add_child(arm)
-		arms.append(arm)
-
-	var legs: Array[Node3D] = []
-	for side in [-1.0, 1.0]:
-		var leg := MeshInstance3D.new()
-		var leg_mesh := CapsuleMesh.new()
-		leg_mesh.radius = 0.17 if enemy_type != "brute" else 0.25
-		leg_mesh.height = body_scale.y * 0.72
-		leg.mesh = leg_mesh
-		leg.position = Vector3(side * body_scale.x * 0.27, body_scale.y * 0.28, 0)
-		leg.material_override = dark
-		root.add_child(leg)
-		legs.append(leg)
-
-	return {"torso": torso, "head": head, "arms": arms, "legs": legs, "phase": randf() * TAU}
-
-func _animate_enemies() -> void:
-	for enemy_data in enemies:
-		var parts: Dictionary = enemy_data.get("parts", {})
-		if parts.is_empty():
-			continue
-		var phase := enemy_animation_time * (8.5 if enemy_data.type == "runner" else 5.0) + float(parts.phase)
-		var swing := sin(phase) * (0.62 if enemy_data.type == "runner" else 0.38)
-		var bob := absf(cos(phase)) * 0.10
-		var torso: Node3D = parts.torso
-		var head: Node3D = parts.head
-		torso.position.y = float(enemy_data.get("torso_base_y", torso.position.y)) + bob * 0.08
-		head.rotation.x = sin(phase * 0.5) * 0.06
-		var arms: Array = parts.arms
-		var legs: Array = parts.legs
-		var left_arm: Node3D = arms[0]
-		var right_arm: Node3D = arms[1]
-		var left_leg: Node3D = legs[0]
-		var right_leg: Node3D = legs[1]
-		left_arm.rotation.x = swing
-		right_arm.rotation.x = -swing
-		left_leg.rotation.x = -swing * 0.8
-		right_leg.rotation.x = swing * 0.8
-
-func _animate_towers() -> void:
-	for entry in buildings:
-		if not TOWER_STATS.has(str(entry.type)):
-			continue
-		var node: Node3D = entry.node
-		if is_instance_valid(node) and node.has_meta("pennant"):
-			var pennant: Node3D = node.get_meta("pennant")
-			pennant.rotation.z = sin(enemy_animation_time * 2.2 + float(entry.cell_x)) * 0.12
-
-func _enemy_path_points() -> Array[Vector3]:
-	if generated_route.is_empty():
-		_generate_random_route()
-	return generated_route
-
-func _generate_random_route() -> void:
-	route_seed = randi_range(10000, 999999999)
-	_generate_random_route_from_seed(route_seed)
-
-func _generate_random_route_from_seed(seed_value: int) -> void:
-	_clear_route_visuals()
-	route_seed = seed_value
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var start := Vector2i(GRID_SIZE - 1, rng.randi_range(2, GRID_SIZE - 3))
-	if rng.randf() < 0.28:
-		breach_target_y = GATE_GRID_Y
-	else:
-		breach_target_y = rng.randi_range(1, GRID_SIZE - 2)
-		if breach_target_y == GATE_GRID_Y - 1 or breach_target_y == GATE_GRID_Y:
-			breach_target_y = 10 if breach_target_y == GATE_GRID_Y - 1 else 22
-	var goal := Vector2i(5, GATE_GRID_Y)
-	var route_ids: Array[Vector2i] = []
-	for attempt in range(24):
-		var astar := AStarGrid2D.new()
-		astar.region = Rect2i(0, 0, GRID_SIZE, GRID_SIZE)
-		astar.cell_size = Vector2(1, 1)
-		astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-		astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
-		astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
-		astar.update()
-		for x in range(2, GRID_SIZE - 2):
-			for y in range(1, GRID_SIZE - 1):
-				var cell := Vector2i(x, y)
-				if cell == start or cell == goal:
-					continue
-				if rng.randf() < 0.105:
-					astar.set_point_solid(cell, true)
-		for wall_y in range(GRID_SIZE):
-			astar.set_point_solid(Vector2i(WALL_GRID_X, wall_y), true)
-		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y - 1), true)
-		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y), true)
-		astar.set_point_solid(Vector2i(WALL_GRID_X, breach_target_y), false)
-		var candidate := astar.get_id_path(start, goal)
-		if candidate.size() >= 18:
-			for id in candidate:
-				route_ids.append(id)
-			break
-	if route_ids.is_empty():
-		var y_step: int = 1
-		if start.y > breach_target_y:
-			y_step = -1
-		var y_stop: int = breach_target_y + y_step
-		for y in range(start.y, y_stop, y_step):
-			route_ids.append(Vector2i(start.x, y))
-		for x in range(start.x - 1, goal.x - 1, -1):
-			route_ids.append(Vector2i(x, breach_target_y))
-		var final_y_step := 1 if breach_target_y < GATE_GRID_Y else -1
-		var final_y := breach_target_y + final_y_step
-		while final_y != GATE_GRID_Y + final_y_step:
-			route_ids.append(Vector2i(goal.x, final_y))
-			final_y += final_y_step
-	generated_route.clear()
-	for id in route_ids:
-		generated_route.append(_cell_center(id))
-	_build_route_fences(route_ids)
-
-func _build_route_fences(route_ids: Array[Vector2i]) -> void:
-	var route_lookup: Dictionary = {}
-	for id in route_ids:
-		route_lookup[id] = true
-	for i in range(1, route_ids.size() - 1, 2):
-		var previous: Vector2i = route_ids[i - 1]
-		var current: Vector2i = route_ids[i]
-		var next: Vector2i = route_ids[i + 1]
-		var direction := Vector2(next - previous).normalized()
-		var perpendicular := Vector2(-direction.y, direction.x)
-		for side in [-1.0, 1.0]:
-			var fence_position: Vector3 = _cell_center(current) + Vector3(perpendicular.x, 0.0, perpendicular.y) * 1.35 * side
-			_add_fence_post(fence_position)
-
-func _add_fence_post(position: Vector3) -> void:
-	var post := Node3D.new()
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.31, 0.22, 0.13)
-	var post_mesh := MeshInstance3D.new()
-	var post_box := BoxMesh.new()
-	post_box.size = Vector3(0.14, 0.95, 0.14)
-	post_mesh.mesh = post_box
-	post_mesh.position.y = 0.48
-	post_mesh.material_override = wood
-	post.add_child(post_mesh)
-	var rail := MeshInstance3D.new()
-	var rail_box := BoxMesh.new()
-	rail_box.size = Vector3(1.0, 0.12, 0.12)
-	rail.mesh = rail_box
-	rail.position.y = 0.65
-	rail.material_override = wood
-	post.add_child(rail)
-	post.position = position
-	add_child(post)
-	route_visuals.append(post)
-
-func _clear_route_visuals() -> void:
-	for visual in route_visuals:
-		if is_instance_valid(visual):
-			visual.queue_free()
-	route_visuals.clear()
-
-func _update_enemies(delta: float) -> void:
-	for i in range(enemies.size() - 1, -1, -1):
-		var enemy_data: Dictionary = enemies[i]
-		var enemy_node: Node3D = enemy_data.node
-		var path: Array = enemy_data.get("path", generated_route)
-		var path_index := int(enemy_data.path_index)
-		var hp_bar: MeshInstance3D = enemy_data.hp_bar
-		var hp_ratio := clampf(float(enemy_data.hp) / float(enemy_data.max_hp), 0.0, 1.0)
-		hp_bar.scale.x = maxf(0.02, hp_ratio)
-		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
-		var triggered: Dictionary = enemy_data.get("triggered_defenses", {})
-		var enemy_removed := false
-		for defense_index in range(buildings.size()):
-			var defense: Dictionary = buildings[defense_index]
-			if str(defense.type) not in ["wall", "spike_trap", "tar_pit"] or triggered.has(defense_index):
-				continue
-			var defense_pos: Vector3 = defense.node.position
-			var defense_distance := Vector2(enemy_node.position.x - defense_pos.x, enemy_node.position.z - defense_pos.z).length()
-			if defense_distance <= 1.25:
-				triggered[defense_index] = true
-				match str(defense.type):
-					"spike_trap":
-						enemy_data.hp = float(enemy_data.hp) - (42.0 + wave_number * 4.0)
-						status_label.text = "Spike trap hit a %s!" % str(enemy_data.type)
-					"tar_pit":
-						enemy_data.hp = float(enemy_data.hp) - 12.0
-						enemy_data.speed = float(enemy_data.speed) * 0.55
-						status_label.text = "Tar pit slowed a %s!" % str(enemy_data.type)
-					"wall":
-						enemy_data.speed = float(enemy_data.speed) * 0.62
-						status_label.text = "Outer barricade slowed a %s!" % str(enemy_data.type)
-				enemy_data.triggered_defenses = triggered
-				if float(enemy_data.hp) <= 0.0:
-					enemies[i] = enemy_data
-					_remove_enemy(i)
-					enemy_removed = true
-					break
-				enemies[i] = enemy_data
-		if enemy_removed:
-			continue
-		var target_wall: Dictionary = wall_segments.get(breach_target_y, {})
-		var wall_z := _cell_center(Vector2i(WALL_GRID_X, breach_target_y)).z
-		if not target_wall.is_empty() and float(target_wall.hp) > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z - wall_z) <= 1.1:
-			var wall_damage := WALL_SEGMENT_DAMAGE_PER_SEC
-			if str(enemy_data.get("type", "")) == "saboteur":
-				wall_damage *= 2.5
-			elif str(enemy_data.get("type", "")) == "siege_titan":
-				wall_damage *= 4.0
-			_set_wall_segment_hp(breach_target_y, float(target_wall.hp) - wall_damage * delta)
-			var updated_wall: Dictionary = wall_segments[breach_target_y]
-			if float(updated_wall.hp) <= 0.0:
-				status_label.text = "Wall breach at segment %d! Enemies are entering the settlement." % breach_target_y
-			_update_ui()
-			enemies[i] = enemy_data
-			continue
-		if gate_hp > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z) <= 2.8:
-			var previous_gate_hp := gate_hp
-			gate_hp = maxf(0.0, gate_hp - 18.0 * delta)
-			if gate_hp <= 0.0:
-				_refresh_gate_visual()
-				status_label.text = "The main gate has fallen! The breach is open."
-			if int(previous_gate_hp) != int(gate_hp):
-				_update_ui()
-			enemies[i] = enemy_data
-			continue
-		if path_index >= path.size():
-			_damage_core(10 + wave_number * 2)
-			_remove_enemy(i)
-			continue
-		var target: Vector3 = path[path_index]
-		var offset := target - enemy_node.position
-		if offset.length() <= 0.35:
-			enemy_data.path_index = path_index + 1
-			enemies[i] = enemy_data
-		else:
-			enemy_node.position += offset.normalized() * float(enemy_data.speed) * delta
-
-
-func _repair_gate() -> void:
-	if gate_hp >= GATE_MAX_HP:
-		status_label.text = "The main gate is already fully repaired."
-		return
-	if int(resources.wood) < 30 or int(resources.stone) < 25:
-		status_label.text = "Gate repair requires 30 wood and 25 stone."
-		return
-	resources.wood -= 30
-	resources.stone -= 25
-	gate_hp = minf(GATE_MAX_HP, gate_hp + 180.0)
-	_refresh_gate_visual()
-	status_label.text = "Main gate repaired to %d HP." % int(gate_hp)
-	_update_ui()
-
-func _repair_wall() -> void:
-	var selected_y := -1
-	var lowest_hp := WALL_SEGMENT_MAX_HP
-	for wall_y in wall_segments.keys():
-		var wall_data: Dictionary = wall_segments[wall_y]
-		var current_hp := float(wall_data.hp)
-		if current_hp < lowest_hp:
-			lowest_hp = current_hp
-			selected_y = int(wall_y)
-	if selected_y < 0:
-		status_label.text = "The wall is already fully repaired."
-		return
-	if int(resources.wood) < 8 or int(resources.stone) < 12:
-		status_label.text = "Wall repair requires 8 wood and 12 stone."
-		return
-	resources.wood -= 8
-	resources.stone -= 12
-	var repaired_hp := minf(WALL_SEGMENT_MAX_HP, lowest_hp + 120.0)
-	_set_wall_segment_hp(selected_y, repaired_hp)
-	status_label.text = "Wall segment %d repaired to %d / %d HP." % [selected_y, int(repaired_hp), int(WALL_SEGMENT_MAX_HP)]
-	_update_ui()
-
-func _damage_core(amount: int) -> void:
-	core_health = maxi(0, core_health - amount)
-	status_label.text = "The settlement core was hit for %d damage!" % amount
-	if core_health <= 0:
-		wave_active = false
-		status_label.text = "The settlement has fallen. Restart the prototype to try again."
-	_update_ui()
-
-func _remove_enemy(index: int) -> void:
-	var node: Node3D = enemies[index].node
-	_discard_projectiles_for_target(node)
-	if is_instance_valid(node) and node.is_inside_tree():
-		node.get_parent().remove_child(node)
-		node.queue_free()
-	enemies.remove_at(index)
-	if enemies.is_empty() and wave_spawn_left <= 0 and wave_active:
-		wave_active = false
-		var reward := 15 + wave_number * 5
-		resources.gold += reward
-		resources.wood += 8 + wave_number * 2
-		status_label.text = "Wave %d defeated! Reward: %d gold." % [wave_number, reward]
-	_update_ui()
-
-func _update_towers(delta: float) -> void:
-	for i in range(buildings.size()):
-		var entry: Dictionary = buildings[i]
-		if not TOWER_STATS.has(str(entry.type)):
-			continue
-		var stats: Dictionary = TOWER_STATS[entry.type]
-		var level := int(entry.level)
-		var cooldown := float(tower_cooldowns.get(i, 0.0)) - delta
-		if cooldown > 0.0:
-			tower_cooldowns[i] = cooldown
-			continue
-		var tower_position: Vector3 = entry.node.position
-		var attack_range := float(stats.range) + float(level - 1)
-		var target_index := -1
-		var nearest := attack_range
-		for enemy_index in range(enemies.size()):
-			var enemy_position: Vector3 = enemies[enemy_index].node.position
-			var distance := Vector2(tower_position.x - enemy_position.x, tower_position.z - enemy_position.z).length()
-			if distance < nearest:
-				nearest = distance
-				target_index = enemy_index
-		if target_index >= 0:
-			var damage := float(stats.damage) * (1.0 + 0.25 * float(level - 1))
-			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed))
-			tower_cooldowns[i] = float(stats.interval) * pow(0.92, float(level - 1))
-
-func _spawn_projectile(from: Vector3, target: Node3D, damage: float, speed: float) -> void:
-	var shot := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.14
-	mesh.height = 0.28
-	shot.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.78, 0.28)
-	material.emission_enabled = true
-	material.emission = Color(0.9, 0.42, 0.08)
-	shot.material_override = material
-	shot.position = from
-	add_child(shot)
-	projectiles.append({"node": shot, "target": target, "damage": damage, "speed": speed})
-
-func _update_projectiles(delta: float) -> void:
-	for i in range(projectiles.size() - 1, -1, -1):
-		if i >= projectiles.size():
-			continue
-		var shot_data: Dictionary = projectiles[i]
-		var shot: Node3D = shot_data.get("node")
-		if not is_instance_valid(shot) or not shot.is_inside_tree():
-			projectiles.remove_at(i)
-			continue
-		var target: Node3D = shot_data.get("target")
-		if not is_instance_valid(target) or not target.is_inside_tree():
-			_dispose_projectile(i)
-			continue
-		var aim := target.global_position + Vector3(0, 0.65, 0)
-		var offset := aim - shot.global_position
-		var step := float(shot_data.get("speed", 15.0)) * delta
-		if offset.length() <= step + 0.18:
-			var damage := float(shot_data.get("damage", 0.0))
-			# Remove this shot first: _remove_enemy() may purge every other shot
-			# that is still tracking the same target.
-			_dispose_projectile(i)
-			var target_index := _find_enemy_index(target)
-			if target_index >= 0:
-				var enemy_data: Dictionary = enemies[target_index]
-				enemy_data.hp = float(enemy_data.hp) - damage
-				enemies[target_index] = enemy_data
-				if float(enemy_data.hp) <= 0.0:
-					_remove_enemy(target_index)
-		else:
-			shot.global_position += offset.normalized() * step
-
-func _find_enemy_index(target: Node3D) -> int:
-	for enemy_index in range(enemies.size()):
-		if is_instance_valid(enemies[enemy_index].node) and enemies[enemy_index].node == target:
-			return enemy_index
-	return -1
-
-func _dispose_projectile(index: int) -> void:
-	if index < 0 or index >= projectiles.size():
-		return
-	var shot_data: Dictionary = projectiles[index]
-	var shot: Node3D = shot_data.get("node")
-	if is_instance_valid(shot):
-		if shot.is_inside_tree():
-			shot.get_parent().remove_child(shot)
-		shot.queue_free()
-	projectiles.remove_at(index)
-
-func _discard_projectiles_for_target(target: Node3D) -> void:
-	for i in range(projectiles.size() - 1, -1, -1):
-		var shot_target: Node3D = projectiles[i].get("target")
-		if not is_instance_valid(shot_target) or shot_target == target:
-			_dispose_projectile(i)
-
-func _create_ghost() -> void:
-	ghost = MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.55, 2.0, 1.55)
-	ghost.mesh = mesh
-	ghost_material = StandardMaterial3D.new()
-	ghost_material.albedo_color = Color(0.35, 0.85, 0.58, 0.42)
-	ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ghost.material_override = ghost_material
-	ghost.visible = false
-	add_child(ghost)
-
-func _process(delta: float) -> void:
-	if not game_started or pause_menu_open:
-		return
-	enemy_animation_time += delta
-	_animate_enemies()
-	_animate_towers()
-	var direction := Vector3.ZERO
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): direction.z -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): direction.z += 1.0
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): direction.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): direction.x += 1.0
-	if direction.length_squared() > 0.0:
-		camera_target += direction.normalized() * delta * camera_distance * 0.75
-		camera_target.x = clampf(camera_target.x, -WORLD_HALF + 5.0, WORLD_HALF - 5.0)
-		camera_target.z = clampf(camera_target.z, -WORLD_HALF + 5.0, WORLD_HALF - 5.0)
-		_update_camera()
-	if placing_type != "":
-		_update_ghost()
-	var game_delta := delta * game_speed
-	_update_wave_spawning(game_delta)
-	_update_enemies(game_delta)
-	_update_towers(game_delta)
-	_update_projectiles(game_delta)
-	_update_soldiers(game_delta)
-	elapsed += game_delta
-	if elapsed >= 5.0:
-		elapsed = 0.0
-		_produce_resources()
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
-			if not game_started:
-				return
-			if placing_type != "":
-				_cancel_build()
-			elif pause_menu_open:
-				_menu_continue()
-			else:
-				_show_menu("PAUSED", true)
-			return
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_distance = clampf(camera_distance - 2.0, MIN_ZOOM, MAX_ZOOM)
-			_update_camera()
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_distance = clampf(camera_distance + 2.0, MIN_ZOOM, MAX_ZOOM)
-			_update_camera()
-		elif event.button_index == MOUSE_BUTTON_LEFT:
-			if placing_type != "":
-				_place_building()
-			else:
-				_select_at_mouse()
-
-func _select_building(key: String) -> void:
-	placing_type = key
-	_update_ui()
-	_update_ghost()
-
-func _cancel_build() -> void:
-	placing_type = ""
-	ghost.visible = false
-	_update_ui()
-
-func _update_camera() -> void:
-	camera.size = camera_distance
-	camera.position = camera_target + Vector3(camera_distance * 0.72, camera_distance * 0.92, camera_distance * 0.72)
-	camera.look_at(camera_target, Vector3.UP)
-
-func _get_mouse_ground_position() -> Variant:
-	var mouse := get_viewport().get_mouse_position()
-	var origin := camera.project_ray_origin(mouse)
-	var normal := camera.project_ray_normal(mouse)
-	return Plane(Vector3.UP, 0.0).intersects_ray(origin, normal)
-
-func _get_cell(world_pos: Vector3) -> Vector2i:
-	return Vector2i(floori((world_pos.x + WORLD_HALF) / CELL_SIZE), floori((world_pos.z + WORLD_HALF) / CELL_SIZE))
-
-func _cell_center(cell: Vector2i) -> Vector3:
-	return Vector3(-WORLD_HALF + (float(cell.x) + 0.5) * CELL_SIZE, 0.0, -WORLD_HALF + (float(cell.y) + 0.5) * CELL_SIZE)
-
-func _is_cell_valid(cell: Vector2i) -> bool:
-	return cell.x >= 0 and cell.y >= 0 and cell.x < WALL_GRID_X - 1 and cell.y < GRID_SIZE and not placed_cells.has(cell)
-
-func _is_cell_valid_for_type(cell: Vector2i, kind: String) -> bool:
-	if cell.x < 0 or cell.y < 1 or cell.x >= GRID_SIZE - 1 or cell.y >= GRID_SIZE - 1 or placed_cells.has(cell):
-		return false
-	if kind == "wall" or kind == "spike_trap" or kind == "tar_pit":
-		return cell.x > WALL_GRID_X
-	return cell.x < WALL_GRID_X - 1
-
-func _update_ghost() -> void:
-	var hit = _get_mouse_ground_position()
-	if hit == null:
-		ghost.visible = false
-		return
-	var cell := _get_cell(hit)
-	ghost.visible = true
-	ghost.position = _cell_center(cell) + Vector3(0, 1.0, 0)
-	var valid := _is_cell_valid(cell) and _can_afford(placing_type)
-	ghost_material.albedo_color = Color(0.3, 0.9, 0.55, 0.42) if valid else Color(0.95, 0.25, 0.2, 0.42)
-
-func _can_afford(key: String) -> bool:
-	var data: Dictionary = BUILDINGS[key]
-	return int(resources.wood) >= int(data.wood) and int(resources.stone) >= int(data.stone) and int(resources.gold) >= int(data.gold)
-
-func _pay_cost(key: String) -> void:
-	var data: Dictionary = BUILDINGS[key]
-	resources.wood -= int(data.wood)
-	resources.stone -= int(data.stone)
-	resources.gold -= int(data.gold)
-
-func _place_building() -> void:
-	var hit = _get_mouse_ground_position()
-	if hit == null: return
-	var cell := _get_cell(hit)
-	if not _is_cell_valid_for_type(cell, placing_type):
-		status_label.text = "Build towers and economy inside the settlement; build barricades and traps in the outer wilderness."
-		return
-	if not _can_afford(placing_type):
-		status_label.text = "Not enough resources for this building."
-		return
-	_pay_cost(placing_type)
-	var entry := {"type": placing_type, "cell_x": cell.x, "cell_y": cell.y, "level": 1}
-	var node := _make_building_visual(placing_type, 1)
-	node.position = _cell_center(cell)
-	add_child(node)
-	entry["node"] = node
-	buildings.append(entry)
-	placed_cells[cell] = buildings.size() - 1
-	selected_index = buildings.size() - 1
-	status_label.text = "%s constructed." % BUILDINGS[placing_type].title
-	_update_ui()
-
-func _make_building_visual(kind: String, level: int) -> Node3D:
-	var root := Node3D.new()
-	var mat := StandardMaterial3D.new()
-	var base := MeshInstance3D.new()
-	var base_mesh := BoxMesh.new()
-	base_mesh.size = Vector3(1.65, 0.3, 1.65)
-	base.mesh = base_mesh
-	base.position.y = 0.15
-	var body := MeshInstance3D.new()
-	var body_mesh: Mesh
-	var body_mat := StandardMaterial3D.new()
-	var body_height := 1.4
-	match kind:
-		"watchtower", "archer_tower", "ballista_tower":
-			body_mesh = BoxMesh.new()
-			var tower_scale := 1.0
-			if kind == "ballista_tower": tower_scale = 1.18
-			(body_mesh as BoxMesh).size = Vector3(0.85 * tower_scale, 2.0 + 0.25 * (level - 1), 0.85 * tower_scale)
-			body_height = 1.3 + 0.125 * (level - 1)
-			if kind == "archer_tower": body_mat.albedo_color = Color(0.28, 0.38, 0.25)
-			elif kind == "ballista_tower": body_mat.albedo_color = Color(0.38, 0.31, 0.22)
-			else: body_mat.albedo_color = Color(0.34, 0.23, 0.15)
-		"lumber_camp":
-			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.25, 1.0, 1.0)
-			body_height = 0.65
-			body_mat.albedo_color = Color(0.38, 0.25, 0.14)
-		"quarry":
-			body_mesh = SphereMesh.new()
-			(body_mesh as SphereMesh).radius = 0.72
-			(body_mesh as SphereMesh).height = 1.1
-			body_height = 0.55
-			body_mat.albedo_color = Color(0.43, 0.46, 0.47)
-		"farm":
-			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.45, 0.8, 1.2)
-			body_height = 0.55
-			body_mat.albedo_color = Color(0.55, 0.48, 0.22)
-		"iron_mine":
-			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.25, 1.15, 1.1)
-			body_height = 0.7
-			body_mat.albedo_color = Color(0.30, 0.34, 0.37)
-		"market":
-			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.5, 1.1, 1.3)
-			body_height = 0.72
-			body_mat.albedo_color = Color(0.55, 0.32, 0.18)
-		"barracks":
-			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.65, 1.35, 1.35)
-			body_height = 0.85
-			body_mat.albedo_color = Color(0.35, 0.27, 0.22)
-		"wall":
-			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.9, 1.15, 0.75)
-			body_height = 0.72
-			body_mat.albedo_color = Color(0.39, 0.40, 0.37)
-		"spike_trap":
-			body_mesh = BoxMesh.new()
-			(body_mesh as BoxMesh).size = Vector3(1.45, 0.22, 1.45)
-			body_height = 0.18
-			body_mat.albedo_color = Color(0.27, 0.24, 0.19)
-		"tar_pit":
-			body_mesh = CylinderMesh.new()
-			(body_mesh as CylinderMesh).top_radius = 0.68
-			(body_mesh as CylinderMesh).bottom_radius = 0.72
-			(body_mesh as CylinderMesh).height = 0.16
-			body_height = 0.12
-			body_mat.albedo_color = Color(0.10, 0.08, 0.07)
-	body.mesh = body_mesh
-	body.position.y = body_height
-	body.material_override = body_mat
-	root.add_child(base)
-	root.add_child(body)
-	if TOWER_STATS.has(kind):
-		var roof := MeshInstance3D.new()
-		var roof_mesh := PrismMesh.new()
-		roof_mesh.size = Vector3(1.45, 0.8, 1.45)
-		roof.mesh = roof_mesh
-		roof.position.y = 2.55 + 0.25 * (level - 1)
-		var roof_mat := StandardMaterial3D.new()
-		if kind == "archer_tower": roof_mat.albedo_color = Color(0.22, 0.31, 0.20)
-		elif kind == "ballista_tower": roof_mat.albedo_color = Color(0.28, 0.25, 0.19)
-		else: roof_mat.albedo_color = Color(0.25, 0.16, 0.13)
-		roof.material_override = roof_mat
-		root.add_child(roof)
-		var pennant_pivot := Node3D.new()
-		pennant_pivot.position = Vector3(0.58, 2.75 + 0.25 * (level - 1), 0)
-		root.add_child(pennant_pivot)
-		var pennant := MeshInstance3D.new()
-		var pennant_mesh := BoxMesh.new()
-		pennant_mesh.size = Vector3(0.08, 0.65, 0.36)
-		pennant.mesh = pennant_mesh
-		var pennant_mat := StandardMaterial3D.new()
-		pennant_mat.albedo_color = Color(0.58, 0.19, 0.14) if kind != "archer_tower" else Color(0.31, 0.48, 0.25)
-		pennant.material_override = pennant_mat
-		pennant.position = Vector3(0.0, -0.22, 0.18)
-		pennant_pivot.add_child(pennant)
-		root.set_meta("pennant", pennant_pivot)
-	return root
-
-func _select_at_mouse() -> void:
-	var hit = _get_mouse_ground_position()
-	if hit == null: return
-	var cell := _get_cell(hit)
-	if placed_cells.has(cell):
-		selected_index = int(placed_cells[cell])
-	else:
-		selected_index = -1
-	_update_ui()
-
-func _upgrade_selected() -> void:
-	if selected_index < 0 or selected_index >= buildings.size(): return
-	var entry: Dictionary = buildings[selected_index]
-	var level := int(entry.level)
-	if level >= 3:
-		status_label.text = "This building is already max level."
-		return
-	var wood_cost := 20 * level
-	var stone_cost := 15 * level
-	if int(resources.wood) < wood_cost or int(resources.stone) < stone_cost:
-		status_label.text = "Upgrade requires %d wood and %d stone." % [wood_cost, stone_cost]
-		return
-	resources.wood -= wood_cost
-	resources.stone -= stone_cost
-	entry.level = level + 1
-	var old_node: Node3D = entry.node
-	var old_position := old_node.position
-	remove_child(old_node)
-	old_node.queue_free()
-	var new_node := _make_building_visual(str(entry.type), int(entry.level))
-	new_node.position = old_position
-	add_child(new_node)
-	entry.node = new_node
-	buildings[selected_index] = entry
-	status_label.text = "%s upgraded to level %d." % [BUILDINGS[entry.type].title, entry.level]
-	_update_ui()
-
-func _produce_resources() -> void:
-	var wood_rate := 0
-	var stone_rate := 0
-	var food_rate := 0
-	var iron_rate := 0
-	var gold_rate := 0
-	for entry in buildings:
-		var amount := int(entry.level)
-		if entry.type == "lumber_camp": wood_rate += amount * 2
-		elif entry.type == "quarry": stone_rate += amount * 2
-		elif entry.type == "farm": food_rate += amount * 3
-		elif entry.type == "iron_mine": iron_rate += amount
-		elif entry.type == "market": gold_rate += amount
-	resources.wood += wood_rate
-	resources.stone += stone_rate
-	resources.food += food_rate
-	resources.iron += iron_rate
-	resources.gold += gold_rate
-	var upkeep := int(ceil(float(soldiers.size()) * 0.25))
-	resources.food = maxi(0, int(resources.food) - upkeep)
-	if wood_rate > 0 or stone_rate > 0 or food_rate > 0 or iron_rate > 0 or gold_rate > 0:
-		status_label.text = "Production / 5 sec: +%d wood, +%d stone, +%d food, +%d iron, +%d gold. Army upkeep: -%d food." % [wood_rate, stone_rate, food_rate, iron_rate, gold_rate, upkeep]
-	_update_ui()
-
-func _save_game() -> void:
-	var saved_buildings: Array[Dictionary] = []
-	for entry in buildings:
-		saved_buildings.append({"type": entry.type, "cell_x": entry.cell_x, "cell_y": entry.cell_y, "level": entry.level})
-	var saved_wall_hp: Array[float] = []
-	for wall_y in range(GRID_SIZE):
-		var wall_data: Dictionary = wall_segments.get(wall_y, {})
-		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army()}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file == null:
-		status_label.text = "Save failed: cannot open save file."
-		return
-	file.store_string(JSON.stringify(payload))
-	file.close()
-	status_label.text = "Game saved."
-
-func _load_game() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		status_label.text = "No save found yet."
-		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null:
-		status_label.text = "Load failed."
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	file.close()
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("buildings") or not parsed.has("resources"):
-		status_label.text = "Save file is invalid."
-		return
-	_clear_route_visuals()
-	gate_hp = clampf(float(parsed.get("gate_hp", GATE_MAX_HP)), 0.0, GATE_MAX_HP)
-	core_health = clampi(int(parsed.get("core_health", 100)), 0, 100)
-	_refresh_gate_visual()
-	var loaded_wall_hp: Array = parsed.get("wall_hp", [])
-	for wall_y in range(GRID_SIZE):
-		if wall_y == GATE_GRID_Y - 1 or wall_y == GATE_GRID_Y:
-			continue
-		var restored_hp := WALL_SEGMENT_MAX_HP
-		if wall_y < loaded_wall_hp.size():
-			restored_hp = clampf(float(loaded_wall_hp[wall_y]), 0.0, WALL_SEGMENT_MAX_HP)
-		_set_wall_segment_hp(wall_y, restored_hp)
-	route_seed = int(parsed.get("route_seed", 0))
-	if route_seed != 0:
-		_generate_random_route_from_seed(route_seed)
-	else:
-		_generate_random_route()
-	for entry in buildings:
-		var node: Node3D = entry.node
-		remove_child(node)
-		node.queue_free()
-	buildings.clear()
-	placed_cells.clear()
-	selected_index = -1
-	resources = {"wood": int(parsed.resources.get("wood", 0)), "stone": int(parsed.resources.get("stone", 0)), "gold": int(parsed.resources.get("gold", 0)), "food": int(parsed.resources.get("food", 45)), "iron": int(parsed.resources.get("iron", 0))}
-	_clear_soldiers()
-	for saved_unit in parsed.get("army", []):
-		_add_soldier(str(saved_unit))
-	for saved in parsed.buildings:
-		var kind := str(saved.get("type", ""))
-		if not BUILDINGS.has(kind): continue
-		var cell := Vector2i(int(saved.get("cell_x", -1)), int(saved.get("cell_y", -1)))
-		if not _is_cell_valid_for_type(cell, kind): continue
-		var level := clampi(int(saved.get("level", 1)), 1, 3)
-		var node := _make_building_visual(kind, level)
-		node.position = _cell_center(cell)
-		add_child(node)
-		var entry := {"type": kind, "cell_x": cell.x, "cell_y": cell.y, "level": level, "node": node}
-		placed_cells[cell] = buildings.size()
-		buildings.append(entry)
-	status_label.text = "Save loaded."
-	_update_ui()
-
-func _set_game_speed(value: float) -> void:
-	game_speed = clampf(value, 1.0, 5.0)
-	if speed_label != null:
-		speed_label.text = "Current: x%d" % int(game_speed)
-
-func _sell_selected() -> void:
-	if selected_index < 0 or selected_index >= buildings.size():
-		status_label.text = "Select a building before selling."
-		return
-	var entry: Dictionary = buildings[selected_index]
-	var kind := str(entry.type)
-	var base: Dictionary = BUILDINGS[kind]
-	var level := int(entry.level)
-	var refund_factor := 0.70
-	var refund_wood := int(round(float(base.wood) * refund_factor))
-	var refund_stone := int(round(float(base.stone) * refund_factor))
-	var refund_gold := int(round(float(base.gold) * refund_factor))
-	# Refund part of the upgrade investment as well.
-	if level > 1:
-		refund_wood += int(round(float(20 * (level - 1)) * refund_factor))
-		refund_stone += int(round(float(15 * (level - 1)) * refund_factor))
-	resources.wood += refund_wood
-	resources.stone += refund_stone
-	resources.gold += refund_gold
-	var cell := Vector2i(int(entry.cell_x), int(entry.cell_y))
-	var node: Node3D = entry.node
-	if is_instance_valid(node):
-		node.queue_free()
-	buildings.remove_at(selected_index)
-	placed_cells.erase(cell)
-	tower_cooldowns.clear()
-	for i in range(buildings.size()):
-		var bcell := Vector2i(int(buildings[i].cell_x), int(buildings[i].cell_y))
-		placed_cells[bcell] = i
-	selected_index = -1
-	status_label.text = "Sold %s. Refund: %d wood / %d stone / %d gold." % [base.title, refund_wood, refund_stone, refund_gold]
-	_update_ui()
+	_recruit_unit(str(recruit_option.get_item_metadata(recruit_option.selected)))
 
 func _update_ui() -> void:
 	if ui_label == null: return
-	ui_label.text = "SUNDOWN WARDENS\nWood: %d   Stone: %d   Gold: %d\nFood: %d   Iron: %d\nBuildings: %d   Army: %d   Enemies: %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
+	ui_label.text = "🪵 %d     🪨 %d     🪙 %d     🌾 %d     ⚒ %d     |     Buildings %d   Army %d   Enemies %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
 	if army_label != null:
-		army_label.text = "Army: %d soldiers • Food upkeep: %d / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
+		army_label.text = "Garrison: %d / 24 soldiers   •   Upkeep: %d Food / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
 		combat_label.text = "Wave %d • Core: %d HP" % [wave_number, core_health]
 	if gate_health_label != null:
