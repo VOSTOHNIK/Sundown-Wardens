@@ -79,6 +79,9 @@ var resource_value_labels: Array[Label] = []
 var core_node: Node3D
 var projectiles: Array[Dictionary] = []
 var building_info_label: Label
+var wall_health_bar: ProgressBar
+var gate_health_bar: ProgressBar
+var keep_health_bar: ProgressBar
 var wave_spawn_index := 0
 var game_started := false
 var pause_menu_open := false
@@ -680,46 +683,79 @@ func _create_ui() -> void:
 	load_button.pressed.connect(_load_game)
 	command_row.add_child(load_button)
 
-	# LEFT COMMAND / INSPECTION PANEL
+	# LEFT COMMAND PANEL — separate pages prevent trade/events from burying selection data.
 	var side_panel := UiFrame.new()
 	side_panel.anchor_left = 0.015
+	side_panel.anchor_right = 0.385
 	side_panel.anchor_top = 0.5
 	side_panel.anchor_bottom = 1.0
 	side_panel.offset_top = -184
 	side_panel.offset_bottom = -246
-	side_panel.custom_minimum_size = Vector2(268, 0)
+	side_panel.custom_minimum_size = Vector2(0, 0)
+	side_panel.clip_contents = true
 	ui_root.add_child(side_panel)
-	var side_scroll := ScrollContainer.new()
-	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	side_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	side_panel.add_child(side_scroll)
-	var side_column := VBoxContainer.new()
-	side_column.custom_minimum_size = Vector2(248, 0)
-	side_column.add_theme_constant_override("separation", 6)
-	side_scroll.add_child(side_column)
+	var side_tabs := TabContainer.new()
+	side_tabs.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	side_tabs.add_theme_constant_override("separation", 5)
+	side_panel.add_child(side_tabs)
+
+	var overview_page := VBoxContainer.new()
+	overview_page.name = "OVERVIEW"
+	overview_page.add_theme_constant_override("separation", 7)
+	side_tabs.add_child(overview_page)
 	var settlement_heading := Label.new()
 	settlement_heading.text = "SETTLEMENT OVERVIEW"
 	settlement_heading.add_theme_font_size_override("font_size", 13)
 	settlement_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
-	side_column.add_child(settlement_heading)
+	overview_page.add_child(settlement_heading)
 	population_label = Label.new()
 	population_label.add_theme_font_size_override("font_size", 12)
-	side_column.add_child(population_label)
+	overview_page.add_child(population_label)
 	army_label = Label.new()
 	army_label.add_theme_font_size_override("font_size", 12)
-	side_column.add_child(army_label)
+	overview_page.add_child(army_label)
 	objective_label = Label.new()
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.add_theme_font_size_override("font_size", 11)
 	objective_label.add_theme_color_override("font_color", Color(0.92, 0.82, 0.55))
-	side_column.add_child(objective_label)
+	overview_page.add_child(objective_label)
+	var overview_hint := Label.new()
+	overview_hint.text = "Keep the population housed and fed. Build industry before expanding the garrison."
+	overview_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	overview_hint.add_theme_font_size_override("font_size", 10)
+	overview_hint.add_theme_color_override("font_color", Color(0.63, 0.68, 0.62))
+	overview_page.add_child(overview_hint)
+	status_label = Label.new()
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.custom_minimum_size = Vector2(0, 42)
+	status_label.add_theme_font_size_override("font_size", 11)
+	status_label.add_theme_color_override("font_color", Color(0.88, 0.82, 0.68))
+	overview_page.add_child(status_label)
+	hint_label = Label.new()
+	hint_label.text = "WASD / arrows: move camera  •  Wheel: zoom\nClick: select / place  •  Esc: cancel"
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.add_theme_font_size_override("font_size", 10)
+	hint_label.add_theme_color_override("font_color", Color(0.63, 0.68, 0.62))
+	overview_page.add_child(hint_label)
+
+	var trade_page := VBoxContainer.new()
+	trade_page.name = "TRADE"
+	trade_page.add_theme_constant_override("separation", 8)
+	side_tabs.add_child(trade_page)
+	var trade_heading := Label.new()
+	trade_heading.text = "REGIONAL TRADE NETWORK"
+	trade_heading.add_theme_font_size_override("font_size", 13)
+	trade_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
+	trade_page.add_child(trade_heading)
 	trade_status_label = Label.new()
 	trade_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	trade_status_label.add_theme_font_size_override("font_size", 10)
+	trade_status_label.custom_minimum_size = Vector2(0, 76)
+	trade_status_label.add_theme_font_size_override("font_size", 11)
 	trade_status_label.add_theme_color_override("font_color", Color(0.70, 0.79, 0.72))
-	side_column.add_child(trade_status_label)
+	trade_page.add_child(trade_status_label)
 	var trade_actions := HBoxContainer.new()
-	side_column.add_child(trade_actions)
+	trade_actions.add_theme_constant_override("separation", 6)
+	trade_page.add_child(trade_actions)
 	var trade_sell_button := Button.new()
 	trade_sell_button.text = "SELL 10 WOOD"
 	trade_sell_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -735,40 +771,66 @@ func _create_ui() -> void:
 	caravan_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	caravan_button.pressed.connect(_dispatch_trade_caravan)
 	trade_actions.add_child(caravan_button)
+
+	var events_page := VBoxContainer.new()
+	events_page.name = "EVENTS"
+	events_page.add_theme_constant_override("separation", 8)
+	side_tabs.add_child(events_page)
+	var events_heading := Label.new()
+	events_heading.text = "SETTLEMENT EVENTS"
+	events_heading.add_theme_font_size_override("font_size", 13)
+	events_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
+	events_page.add_child(events_heading)
 	settlement_event_label = Label.new()
 	settlement_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settlement_event_label.custom_minimum_size = Vector2(0, 86)
 	settlement_event_label.add_theme_color_override("font_color", Color(0.91, 0.77, 0.48))
 	settlement_event_label.visible = false
-	side_column.add_child(settlement_event_label)
-	var event_choices := HBoxContainer.new()
-	side_column.add_child(event_choices)
+	events_page.add_child(settlement_event_label)
+	var event_choices := VBoxContainer.new()
+	event_choices.add_theme_constant_override("separation", 6)
+	events_page.add_child(event_choices)
 	settlement_event_button_a = Button.new()
 	settlement_event_button_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settlement_event_button_a.custom_minimum_size = Vector2(0, 42)
 	settlement_event_button_a.visible = false
 	settlement_event_button_a.pressed.connect(_resolve_settlement_event.bind(0))
 	event_choices.add_child(settlement_event_button_a)
 	settlement_event_button_b = Button.new()
 	settlement_event_button_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settlement_event_button_b.custom_minimum_size = Vector2(0, 42)
 	settlement_event_button_b.visible = false
 	settlement_event_button_b.pressed.connect(_resolve_settlement_event.bind(1))
 	event_choices.add_child(settlement_event_button_b)
-	side_column.add_child(HSeparator.new())
+	var event_hint := Label.new()
+	event_hint.text = "Decisions can affect supplies, morale, order and the safety of nearby roads."
+	event_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	event_hint.add_theme_font_size_override("font_size", 10)
+	event_hint.add_theme_color_override("font_color", Color(0.63, 0.68, 0.62))
+	events_page.add_child(event_hint)
+
+	var selection_page := VBoxContainer.new()
+	selection_page.name = "SELECTED"
+	selection_page.add_theme_constant_override("separation", 8)
+	side_tabs.add_child(selection_page)
 	var selection_heading := Label.new()
 	selection_heading.text = "SELECTED OBJECT"
-	selection_heading.add_theme_font_size_override("font_size", 12)
+	selection_heading.add_theme_font_size_override("font_size", 13)
 	selection_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
-	side_column.add_child(selection_heading)
+	selection_page.add_child(selection_heading)
 	selection_label = Label.new()
 	selection_label.text = "No building or army selected"
 	selection_label.add_theme_font_size_override("font_size", 12)
-	side_column.add_child(selection_label)
+	selection_page.add_child(selection_label)
 	building_info_label = Label.new()
 	building_info_label.text = "Select a structure or soldier on the battlefield."
 	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_info_label.custom_minimum_size = Vector2(0, 96)
 	building_info_label.add_theme_font_size_override("font_size", 11)
-	side_column.add_child(building_info_label)
+	selection_page.add_child(building_info_label)
 	var selection_actions := HBoxContainer.new()
-	side_column.add_child(selection_actions)
+	selection_actions.add_theme_constant_override("separation", 6)
+	selection_page.add_child(selection_actions)
 	var upgrade_button := Button.new()
 	upgrade_button.text = "UPGRADE"
 	upgrade_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -784,19 +846,6 @@ func _create_ui() -> void:
 	cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cancel_button.pressed.connect(_cancel_build)
 	selection_actions.add_child(cancel_button)
-	side_column.add_child(HSeparator.new())
-	status_label = Label.new()
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_font_size_override("font_size", 11)
-	status_label.add_theme_color_override("font_color", Color(0.88, 0.82, 0.68))
-	side_column.add_child(status_label)
-	hint_label = Label.new()
-	hint_label.text = "WASD: camera  •  Wheel: zoom\nClick: select / place  •  Esc: cancel"
-	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_label.add_theme_font_size_override("font_size", 10)
-	hint_label.add_theme_color_override("font_color", Color(0.63, 0.68, 0.62))
-	side_column.add_child(hint_label)
-
 	# RIGHT INTELLIGENCE PANEL — LIVE SIEGE STATUS
 	var intel_panel := UiFrame.new()
 	intel_panel.anchor_left = 0.80
@@ -829,15 +878,28 @@ func _create_ui() -> void:
 	threat_caption.add_theme_color_override("font_color", Color(0.66, 0.70, 0.62))
 	intel_column.add_child(threat_caption)
 	threat_wall_label = Label.new()
-	threat_wall_label.add_theme_font_size_override("font_size", 12)
+	threat_wall_label.add_theme_font_size_override("font_size", 11)
 	intel_column.add_child(threat_wall_label)
+	wall_health_bar = ProgressBar.new()
+	wall_health_bar.custom_minimum_size = Vector2(0, 10)
+	wall_health_bar.show_percentage = false
+	intel_column.add_child(wall_health_bar)
 	threat_gate_label = Label.new()
-	threat_gate_label.add_theme_font_size_override("font_size", 12)
+	threat_gate_label.add_theme_font_size_override("font_size", 11)
 	intel_column.add_child(threat_gate_label)
+	gate_health_bar = ProgressBar.new()
+	gate_health_bar.custom_minimum_size = Vector2(0, 10)
+	gate_health_bar.show_percentage = false
+	intel_column.add_child(gate_health_bar)
 	var intel_rule_two := ColorRect.new()
 	intel_rule_two.custom_minimum_size = Vector2(0, 1)
 	intel_rule_two.color = Color(0.36, 0.34, 0.27, 0.9)
 	intel_column.add_child(intel_rule_two)
+	keep_health_bar = ProgressBar.new()
+	keep_health_bar.custom_minimum_size = Vector2(0, 10)
+	keep_health_bar.max_value = 100.0
+	keep_health_bar.show_percentage = false
+	intel_column.add_child(keep_health_bar)
 	threat_order_label = Label.new()
 	threat_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	threat_order_label.add_theme_font_size_override("font_size", 11)
@@ -3921,9 +3983,14 @@ func _update_ui() -> void:
 		for wall_value in wall_segments.values():
 			wall_current += float(wall_value.hp)
 			wall_capacity += WALL_SEGMENT_MAX_HP
-		threat_wall_label.text = "🧱 WALL   %d / %d" % [int(ceil(wall_current)), int(ceil(wall_capacity))]
+		threat_wall_label.text = "WALL INTEGRITY   %d / %d" % [int(ceil(wall_current)), int(ceil(wall_capacity))]
+		wall_health_bar.max_value = maxf(wall_capacity, 1.0)
+		wall_health_bar.value = wall_current
 	if threat_gate_label != null:
-		threat_gate_label.text = "🚪 GATE   %d / %d" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
+		threat_gate_label.text = "MAIN GATE   %d / %d" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
+		gate_health_bar.max_value = GATE_MAX_HP
+		gate_health_bar.value = gate_hp
+		keep_health_bar.value = core_health
 	if threat_order_label != null:
 		threat_order_label.text = "ENEMIES: %d\nGARRISON: %d / 32\nKEEP: %d / 100" % [enemies.size(), soldiers.size(), core_health]
 	if technology_status_label != null:
@@ -3946,7 +4013,7 @@ func _update_ui() -> void:
 				elite_count += 1
 		army_label.text = "⚔ %d/32   ★ %d veterans (%d elite)   🍖 %d/5s" % [soldiers.size(), veteran_count, elite_count, int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
-		combat_label.text = "🌑 WAVE %d   🏰 %d HP   •   DAY %d" % [wave_number, core_health, world_climate.day]
+		combat_label.text = "WAVE %02d   •   %s   •   DAY %d" % [wave_number, "UNDER ATTACK" if wave_active or not enemies.is_empty() else "FRONT QUIET", world_climate.day]
 	_update_council_panel()
 	if gate_health_label != null:
 		gate_health_label.text = "Main gate: %d / %d HP" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
@@ -3961,7 +4028,7 @@ func _update_ui() -> void:
 	if castle_health_label != null:
 		castle_health_label.text = "Castle Keep: %d / 100 HP" % core_health
 	if army_order_label != null:
-		army_order_label.text = "Selected soldiers: %d  •  Right-click ground to move / attack-move." % selected_soldiers.size()
+		army_order_label.text = "SELECTED SQUAD  %d / %d\nRight-click ground to move. Right-click enemies to attack-move." % [selected_soldiers.size(), soldiers.size()]
 	if not selected_soldiers.is_empty():
 		var valid_selection := 0
 		for soldier_index in selected_soldiers:
