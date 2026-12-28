@@ -3465,6 +3465,22 @@ func _trigger_settlement_event() -> void:
 func _resolve_settlement_event(choice: int) -> void:
 	if pending_settlement_event.is_empty():
 		return
+	if pending_settlement_event.begins_with("council:"):
+		var council_event_id := pending_settlement_event.trim_prefix("council:")
+		var council_state := {"resources":resources, "population":population, "housing":_get_housing_capacity()}
+		var council_result: Dictionary = settlement_council.resolve_event(council_event_id, choice, council_state)
+		if not bool(council_result.get("ok", false)):
+			status_label.text = str(council_result.get("message", "Decision failed."))
+			return
+		population = int(council_state.get("population", population))
+		pending_settlement_event = ""
+		settlement_event_label.visible = false
+		settlement_event_button_a.visible = false
+		settlement_event_button_b.visible = false
+		status_label.text = str(council_result.get("message", "Council decision resolved."))
+		_update_council_panel()
+		_update_ui()
+		return
 	var event_id := pending_settlement_event
 	pending_settlement_event = ""
 	settlement_event_label.visible = false
