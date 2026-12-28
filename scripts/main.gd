@@ -2208,6 +2208,14 @@ func _update_enemies(delta: float) -> void:
 			elif str(enemy_data.get("type", "")) == "siege_titan":
 				wall_damage *= 4.0
 			_set_wall_segment_hp(breach_target_y, float(target_wall.hp) - wall_damage * delta)
+			var wall_impact_timer := float(enemy_data.get("impact_timer", 0.0)) - delta
+			if wall_impact_timer <= 0.0:
+				var impact_position := enemy_node.global_position + Vector3(-0.45, 0.85, 0.0)
+				var impact_tint := Color(0.58, 0.43, 0.28) if str(enemy_data.get("type", "")) != "siege_titan" else Color(0.72, 0.34, 0.22)
+				_spawn_impact_effect(impact_position, impact_tint, 0.65 if str(enemy_data.get("type", "")) != "siege_titan" else 1.0)
+				_spawn_debris_burst(impact_position, impact_tint, 2 if str(enemy_data.get("type", "")) != "siege_titan" else 4)
+				wall_impact_timer = 0.72 if str(enemy_data.get("type", "")) != "siege_titan" else 0.48
+			enemy_data.impact_timer = wall_impact_timer
 			var updated_wall: Dictionary = wall_segments[breach_target_y]
 			if float(updated_wall.hp) <= 0.0:
 				status_label.text = "Wall breach at segment %d! Enemies are entering the settlement." % breach_target_y
@@ -2217,6 +2225,13 @@ func _update_enemies(delta: float) -> void:
 		if gate_hp > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z) <= 2.8:
 			var previous_gate_hp := gate_hp
 			gate_hp = maxf(0.0, gate_hp - 18.0 * delta)
+			var gate_impact_timer := float(enemy_data.get("impact_timer", 0.0)) - delta
+			if gate_impact_timer <= 0.0:
+				var gate_impact_position := enemy_node.global_position + Vector3(-0.45, 0.9, 0.0)
+				_spawn_impact_effect(gate_impact_position, Color(0.68, 0.43, 0.25), 0.75)
+				_spawn_debris_burst(gate_impact_position, Color(0.42, 0.27, 0.16), 3)
+				gate_impact_timer = 0.62
+			enemy_data.impact_timer = gate_impact_timer
 			if gate_hp <= 0.0:
 				if is_instance_valid(gate_node):
 					_spawn_impact_effect(gate_node.global_position + Vector3(0, 1.0, 0), Color(0.70, 0.43, 0.24), 1.7)
