@@ -6,7 +6,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 - Enemy routes now pass through the selected breach point and continue into the settlement toward the Castle Keep, rather than ending at the inner edge of the map.
 - The Castle Keep health is displayed separately and included in save files.
 - Outer Barricades, Spike Traps and Tar Pits can be built in the wilderness outside the wall. Defensive obstacles are no longer restricted to the settlement side.
-- Outer Barricades slow enemies that pass close to them; Tar Pits damage and heavily slow the first enemy that crosses them; Spike Traps deal a large one-time burst of damage.
+- Outer Barricades slow enemies that pass close to them; Tar Pits damage and heavily slow each enemy that crosses them once; Spike Traps deal a large one-time burst of damage to each enemy that triggers them.
 - Placement rules separate inner settlement construction from outer defensive construction.
 
 ## New in 1.0 — Expanded Enemy Roster
@@ -33,7 +33,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 - The main gate remains a separate destructible objective with 450 HP and a repair option.
 - The gate can be repaired from the HUD for 30 wood and 25 stone, restoring up to 180 HP per repair.
 - Gate health is included in save data. Older 0.6 saves default to a fully repaired gate.
-- Normal building placement is restricted to the settlement side of the defensive line.
+- Towers and economic buildings are restricted to the settlement side; outer barricades and traps are restricted to the wilderness side.
 
 ## Existing prototype systems
 - Isometric 3D construction with watchtowers, archer towers, ballista towers, lumber camps, quarries and player-placed wall pieces.
@@ -44,7 +44,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 ## Current siege limitations
 - Wall segments can now be destroyed at the selected breach point. Manual wall repair, independently chosen enemy targets, multiple simultaneous breaches and wall garrisons are not implemented yet.
 - Multiple simultaneous breach targets, garrisons, patrols and attacks on economic buildings are not implemented yet.
-- Player-placed wall pieces are still construction objects and do not yet alter AStarGrid2D navigation.
+- Outer barricades and traps currently apply proximity effects; they do not dynamically reroute AStarGrid2D paths or have their own health.
 - This remains a prototype rather than a complete campaign or production-ready game.
 
 ## Validation
