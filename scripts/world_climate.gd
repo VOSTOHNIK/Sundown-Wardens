@@ -1,5 +1,4 @@
 extends RefCounted
-class_name WorldClimate
 
 const DAY_LENGTH := 24.0
 const SEASON_LENGTH := 12
