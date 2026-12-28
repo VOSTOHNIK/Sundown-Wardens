@@ -5,6 +5,7 @@ const UiTheme = preload("res://scripts/ui_theme.gd")
 const UiFrame = preload("res://scripts/ui_frame.gd")
 const WorldClimate = preload("res://scripts/world_climate.gd")
 const SettlementCouncil = preload("res://scripts/settlement_council.gd")
+const RegionalTrade = preload("res://scripts/regional_trade.gd")
 
 const GRID_SIZE := 32
 const CELL_SIZE := 2.0
@@ -142,6 +143,11 @@ var population_label: Label
 var technology_system
 var world_climate
 var settlement_council
+var regional_trade
+var trade_status_label: Label
+var trade_contract_option: OptionButton
+var trade_route_option: OptionButton
+var trade_quantity_option: SpinBox
 var climate_status_label: Label
 var council_status_label: Label
 var council_policy_option: OptionButton
@@ -177,6 +183,7 @@ func _ready() -> void:
 	technology_system = TechnologySystem.new()
 	world_climate = WorldClimate.new()
 	settlement_council = SettlementCouncil.new()
+	regional_trade = RegionalTrade.new()
 	_create_world()
 	_create_siege_wall()
 	_create_camera()
@@ -704,6 +711,23 @@ func _create_ui() -> void:
 	objective_label.add_theme_font_size_override("font_size", 11)
 	objective_label.add_theme_color_override("font_color", Color(0.92, 0.82, 0.55))
 	side_column.add_child(objective_label)
+	trade_status_label = Label.new()
+	trade_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	trade_status_label.add_theme_font_size_override("font_size", 10)
+	trade_status_label.add_theme_color_override("font_color", Color(0.70, 0.79, 0.72))
+	side_column.add_child(trade_status_label)
+	var trade_actions := HBoxContainer.new()
+	side_column.add_child(trade_actions)
+	var trade_sell_button := Button.new()
+	trade_sell_button.text = "SELL 10 WOOD"
+	trade_sell_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trade_sell_button.pressed.connect(_sell_trade_wood)
+	trade_actions.add_child(trade_sell_button)
+	var trade_contract_button := Button.new()
+	trade_contract_button.text = "TAKE CONTRACT"
+	trade_contract_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trade_contract_button.pressed.connect(_accept_trade_contract)
+	trade_actions.add_child(trade_contract_button)
 	settlement_event_label = Label.new()
 	settlement_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settlement_event_label.add_theme_color_override("font_color", Color(0.91, 0.77, 0.48))
@@ -1128,6 +1152,8 @@ func _update_council_panel() -> void:
 		climate_status_label.text = "%s  %s\n%s\n%s\n%s\nForecast: %s" % [world_climate.get_season_icon(), world_climate.get_status_text(), world_climate.get_weather_icon() + " " + world_climate.get_weather_description(), world_climate.get_season_strategy(), world_climate.get_warning(), world_climate.get_forecast_text()]
 	if council_status_label != null:
 		council_status_label.text = settlement_council.get_council_report()
+	if trade_status_label != null and regional_trade != null:
+		trade_status_label.text = "TRADE %s • LV %d\n%s\n%s" % [regional_trade.get_economy_grade(), regional_trade.trade_level, regional_trade.get_caravan_risk_summary(), regional_trade.get_trade_warning()]
 	if council_policy_option != null and council_policy_option.selected >= 0:
 		_on_council_policy_selected(council_policy_option.selected)
 	for perk_id in council_perk_buttons.keys():
@@ -1136,6 +1162,25 @@ func _update_council_panel() -> void:
 		perk_button.text = "%s\n%s" % [settlement_council.get_perk_title(str(perk_id)), perk_status]
 		perk_button.disabled = settlement_council.has_perk(str(perk_id)) or settlement_council.council_level < settlement_council.get_perk_required_level(str(perk_id))
 		perk_button.tooltip_text = settlement_council.get_perk_description(str(perk_id)) + "\n" + perk_status
+
+func _sell_trade_wood() -> void:
+	if regional_trade == null:
+		return
+	var result: Dictionary = regional_trade.sell_to_market("wood", 10, resources)
+	status_label.text = str(result.get("message", "Trade unavailable."))
+	regional_trade.sync_inventory(resources)
+	_update_ui()
+
+func _accept_trade_contract() -> void:
+	if regional_trade == null:
+		return
+	var contracts := regional_trade.get_contract_catalog()
+	if contracts.is_empty():
+		return
+	var selected_contract: Dictionary = contracts[mini(regional_trade.get_contract_count(), contracts.size() - 1)]
+	var result: Dictionary = regional_trade.accept_contract(str(selected_contract.id))
+	status_label.text = str(result.get("message", "Contract unavailable."))
+	_update_ui()
 
 func _unlock_council_perk(perk_id: String) -> void:
 	if settlement_council.unlock_perk(perk_id):
@@ -2819,6 +2864,14 @@ func _process(delta: float) -> void:
 	_update_climate_visuals(delta)
 	var council_snapshot := {"food":int(resources.food), "iron":int(resources.iron), "wave":wave_number, "population":population, "housing":_get_housing_capacity(), "pending_event":pending_settlement_event}
 	var council_result: Dictionary = settlement_council.advance(game_delta, world_climate, council_snapshot)
+	var trade_result: Dictionary = regional_trade.update(game_delta, world_climate.day, resources, world_climate, settlement_council)
+	resources = regional_trade.export_inventory()
+	if not trade_result.caravan_arrived.is_empty():
+		status_label.text = "Trade arrival: %s." % ", ".join(trade_result.caravan_arrived)
+	if not trade_result.caravan_lost.is_empty():
+		status_label.text = "Caravan lost on the road: %s." % ", ".join(trade_result.caravan_lost)
+	if not trade_result.contract_completed.is_empty():
+		status_label.text = "Trade contract completed: %s." % ", ".join(trade_result.contract_completed)
 	if not str(council_result.get("event_id", "")).is_empty() and pending_settlement_event.is_empty():
 		_show_council_event(str(council_result.event_id))
 	if bool(climate_result.get("storm_tick", false)):
@@ -3650,7 +3703,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"world_climate":world_climate.save_state(), "settlement_council":settlement_council.save_state(), "researched_technologies": technology_system.save_state(), "population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
+	var payload := {"world_climate":world_climate.save_state(), "settlement_council":settlement_council.save_state(), "regional_trade":regional_trade.save_state(), "researched_technologies": technology_system.save_state(), "population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -3692,6 +3745,7 @@ func _load_game() -> void:
 	settlement_event_timer = clampf(float(parsed.get("settlement_event_timer", 0.0)), 0.0, 999999.0)
 	world_climate.load_state(parsed.get("world_climate", {}))
 	settlement_council.load_state(parsed.get("settlement_council", {}))
+	regional_trade.load_state(parsed.get("regional_trade", {}))
 	pending_settlement_event = ""
 	if settlement_event_label != null:
 		settlement_event_label.visible = false
