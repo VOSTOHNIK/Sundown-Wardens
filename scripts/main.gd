@@ -533,11 +533,16 @@ func _create_ui() -> void:
 	command_stack.add_child(command_row)
 	for speed_value in [1.0, 2.0, 3.0]:
 		var speed_button := Button.new()
-		speed_button.text = "Ⅱ" if speed_value == 1.0 else "×%d" % int(speed_value)
+		speed_button.text = "×%d" % int(speed_value)
 		speed_button.custom_minimum_size = Vector2(38, 30)
 		speed_button.tooltip_text = "Game speed ×%d" % int(speed_value)
 		speed_button.pressed.connect(_set_game_speed.bind(speed_value))
 		command_row.add_child(speed_button)
+	speed_label = Label.new()
+	speed_label.text = "×1"
+	speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	speed_label.custom_minimum_size = Vector2(30, 0)
+	command_row.add_child(speed_label)
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
 	pause_button.custom_minimum_size = Vector2(38, 30)
@@ -1220,7 +1225,7 @@ func _menu_new_game() -> void:
 	selected_index = -1
 	placing_type = ""
 	game_speed = 1.0
-	if speed_label != null: speed_label.text = "Current: x1"
+	if speed_label != null: speed_label.text = "×1"
 	_clear_route_visuals()
 	gate_hp = GATE_MAX_HP
 	_refresh_gate_visual()
@@ -3065,7 +3070,7 @@ func _load_game() -> void:
 func _set_game_speed(value: float) -> void:
 	game_speed = clampf(value, 1.0, 5.0)
 	if speed_label != null:
-		speed_label.text = "Current: x%d" % int(game_speed)
+		speed_label.text = "×%d" % int(game_speed)
 
 func _sell_selected() -> void:
 	if selected_index < 0 or selected_index >= buildings.size():
