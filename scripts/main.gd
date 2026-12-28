@@ -1831,10 +1831,10 @@ func _produce_resources() -> void:
 		elif entry.type == "farm": food_rate += amount * 3
 		elif entry.type == "iron_mine": iron_rate += amount
 		elif entry.type == "market": gold_rate += amount
-	resources.wood += wood_rate
-	resources.stone += stone_rate
-	resources.food += food_rate
-	resources.iron += iron_rate
+	resources.wood += int(round(float(wood_rate) * relic_income_bonus))
+	resources.stone += int(round(float(stone_rate) * relic_income_bonus))
+	resources.food += int(round(float(food_rate) * relic_income_bonus))
+	resources.iron += int(round(float(iron_rate) * relic_income_bonus))
 	resources.gold += int(round(float(gold_rate) * relic_income_bonus))
 	var upkeep := int(ceil(float(soldiers.size()) * 0.25))
 	resources.food = maxi(0, int(resources.food) - upkeep)
