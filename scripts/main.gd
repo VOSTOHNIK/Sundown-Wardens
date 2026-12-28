@@ -343,9 +343,15 @@ func _create_ui() -> void:
 	repair_gate_button.text = "Repair gate (30W / 25S)"
 	repair_gate_button.pressed.connect(_repair_gate)
 	siege_row.add_child(repair_gate_button)
+	var wall_row := HBoxContainer.new()
+	column.add_child(wall_row)
 	wall_health_label = Label.new()
 	wall_health_label.text = "Wall: 0 HP"
-	column.add_child(wall_health_label)
+	wall_row.add_child(wall_health_label)
+	var repair_wall_button := Button.new()
+	repair_wall_button.text = "Repair wall (8W / 12S)"
+	repair_wall_button.pressed.connect(_repair_wall)
+	wall_row.add_child(repair_wall_button)
 	var speed_row := HBoxContainer.new()
 	column.add_child(speed_row)
 	var speed_caption := Label.new()
@@ -361,7 +367,7 @@ func _create_ui() -> void:
 	speed_row.add_child(speed_label)
 
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 0.8"
+	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 0.9"
 	footer.position = Vector2(16, 872)
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
@@ -955,6 +961,28 @@ func _repair_gate() -> void:
 	gate_hp = minf(GATE_MAX_HP, gate_hp + 180.0)
 	_refresh_gate_visual()
 	status_label.text = "Main gate repaired to %d HP." % int(gate_hp)
+	_update_ui()
+
+func _repair_wall() -> void:
+	var selected_y := -1
+	var lowest_hp := WALL_SEGMENT_MAX_HP
+	for wall_y in wall_segments.keys():
+		var wall_data: Dictionary = wall_segments[wall_y]
+		var current_hp := float(wall_data.hp)
+		if current_hp < lowest_hp:
+			lowest_hp = current_hp
+			selected_y = int(wall_y)
+	if selected_y < 0:
+		status_label.text = "The wall is already fully repaired."
+		return
+	if int(resources.wood) < 8 or int(resources.stone) < 12:
+		status_label.text = "Wall repair requires 8 wood and 12 stone."
+		return
+	resources.wood -= 8
+	resources.stone -= 12
+	var repaired_hp := minf(WALL_SEGMENT_MAX_HP, lowest_hp + 120.0)
+	_set_wall_segment_hp(selected_y, repaired_hp)
+	status_label.text = "Wall segment %d repaired to %d / %d HP." % [selected_y, int(repaired_hp), int(WALL_SEGMENT_MAX_HP)]
 	_update_ui()
 
 func _damage_core(amount: int) -> void:
