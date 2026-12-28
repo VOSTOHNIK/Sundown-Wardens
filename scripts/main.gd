@@ -946,9 +946,10 @@ func _update_enemies(delta: float) -> void:
 		hp_bar.scale.x = maxf(0.02, hp_ratio)
 		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
 		var triggered: Dictionary = enemy_data.get("triggered_defenses", {})
+		var enemy_removed := false
 		for defense_index in range(buildings.size()):
 			var defense: Dictionary = buildings[defense_index]
-			if defense.type not in ["wall", "spike_trap", "tar_pit"] or triggered.has(defense_index):
+			if str(defense.type) not in ["wall", "spike_trap", "tar_pit"] or triggered.has(defense_index):
 				continue
 			var defense_pos: Vector3 = defense.node.position
 			var defense_distance := Vector2(enemy_node.position.x - defense_pos.x, enemy_node.position.z - defense_pos.z).length()
@@ -966,11 +967,14 @@ func _update_enemies(delta: float) -> void:
 						enemy_data.speed = float(enemy_data.speed) * 0.62
 						status_label.text = "Outer barricade slowed a %s!" % str(enemy_data.type)
 				enemy_data.triggered_defenses = triggered
-					if float(enemy_data.hp) <= 0.0:
-						enemies[i] = enemy_data
-						_remove_enemy(i)
-						continue
+				if float(enemy_data.hp) <= 0.0:
 					enemies[i] = enemy_data
+					_remove_enemy(i)
+					enemy_removed = true
+					break
+				enemies[i] = enemy_data
+		if enemy_removed:
+			continue
 		var target_wall: Dictionary = wall_segments.get(breach_target_y, {})
 		var wall_z := _cell_center(Vector2i(WALL_GRID_X, breach_target_y)).z
 		if not target_wall.is_empty() and float(target_wall.hp) > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z - wall_z) <= 1.1:
