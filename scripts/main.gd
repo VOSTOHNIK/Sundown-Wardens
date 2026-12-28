@@ -961,26 +961,26 @@ func _create_ui() -> void:
 	dock.anchor_right = 0.985
 	dock.anchor_top = 1.0
 	dock.anchor_bottom = 1.0
-	dock.offset_top = -166
+	dock.offset_top = -252
 	dock.offset_bottom = -8
 	ui_root.add_child(dock)
 	var dock_margin := MarginContainer.new()
-	dock_margin.add_theme_constant_override("margin_left", 8)
-	dock_margin.add_theme_constant_override("margin_right", 8)
-	dock_margin.add_theme_constant_override("margin_top", 5)
-	dock_margin.add_theme_constant_override("margin_bottom", 5)
+	dock_margin.add_theme_constant_override("margin_left", 12)
+	dock_margin.add_theme_constant_override("margin_right", 12)
+	dock_margin.add_theme_constant_override("margin_top", 8)
+	dock_margin.add_theme_constant_override("margin_bottom", 8)
 	dock.add_child(dock_margin)
 	var dock_column := VBoxContainer.new()
-	dock_column.add_theme_constant_override("separation", 4)
+	dock_column.add_theme_constant_override("separation", 7)
 	dock_margin.add_child(dock_column)
 	var main_tabs := HBoxContainer.new()
-	main_tabs.add_theme_constant_override("separation", 6)
+	main_tabs.add_theme_constant_override("separation", 8)
 	dock_column.add_child(main_tabs)
 	var tab_specs := [["BUILD", "⌂"], ["ARMY", "⚔"], ["ACADEMY", "✧"], ["SIEGE", "🛡"], ["COUNCIL", "⚖"]]
 	for tab_spec in tab_specs:
 		var tab_button := Button.new()
 		tab_button.text = "%s   %s" % [tab_spec[1], tab_spec[0]]
-		tab_button.custom_minimum_size = Vector2(94, 28)
+		tab_button.custom_minimum_size = Vector2(112, 32)
 		tab_button.pressed.connect(_show_hud_tab.bind(str(tab_spec[0])))
 		main_tabs.add_child(tab_button)
 	var page_host := Control.new()
@@ -993,7 +993,7 @@ func _create_ui() -> void:
 	hud_build_panel.add_theme_constant_override("separation", 5)
 	page_host.add_child(hud_build_panel)
 	build_category_row = HBoxContainer.new()
-	build_category_row.add_theme_constant_override("separation", 6)
+	build_category_row.add_theme_constant_override("separation", 8)
 	hud_build_panel.add_child(build_category_row)
 	var category_names := ["🛡  DEFENSE", "⌂  SETTLEMENT", "⚔  MILITARY", "☠  TRAPS"]
 	var category_tooltips := ["Defensive towers and wall structures", "Economy, industry and housing", "Military buildings", "Traps and obstacles"]
@@ -1001,7 +1001,7 @@ func _create_ui() -> void:
 		var category_button := Button.new()
 		category_button.text = category_names[category_index]
 		category_button.tooltip_text = category_tooltips[category_index]
-		category_button.custom_minimum_size = Vector2(102, 26)
+		category_button.custom_minimum_size = Vector2(118, 30)
 		category_button.pressed.connect(_on_build_category_selected.bind(category_index))
 		build_category_row.add_child(category_button)
 	build_category_option = OptionButton.new()
@@ -1055,8 +1055,10 @@ func _create_ui() -> void:
 		unit_card.icon = load("res://assets/ui/units/%s.svg" % str(unit_key))
 		unit_card.expand_icon = true
 		unit_card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		card.icon_max_width = 48
 		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d\nHealth %.0f • Damage %.0f • Range %.1f" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold), float(unit_cost.hp), float(unit_cost.damage), float(unit_cost.range)]
-		unit_card.add_theme_font_size_override("font_size", 12)
+		unit_card.add_theme_font_size_override("font_size", 11)
 		unit_card.pressed.connect(_on_recruit_card_pressed.bind(recruit_option.item_count - 1))
 		recruit_card_grid.add_child(unit_card)
 	army_order_label = Label.new()
@@ -1490,10 +1492,10 @@ func _on_build_category_selected(index: int) -> void:
 		build_option.add_item("%s  •  %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold])
 		build_option.set_item_metadata(option_index, key)
 		var card := Button.new()
-		card.custom_minimum_size = Vector2(112, 108)
+		card.custom_minimum_size = Vector2(132, 112)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.clip_text = true
-		card.text = "%s\n🪵%d  🪨%d  🪙%d" % [title, data.wood, data.stone, data.gold]
+		card.text = "%s\n🪵 %d   🪨 %d   🪙 %d" % [title, data.wood, data.stone, data.gold]
 		card.icon = load("res://assets/ui/buildings/%s.svg" % key)
 		card.expand_icon = true
 		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1842,13 +1844,15 @@ func _add_build_button(parent: GridContainer, key: String, title: String) -> voi
 	var button := Button.new()
 	var data: Dictionary = BUILDINGS[key]
 	button.text = "%s\nW %d   S %d   G %d" % [title, int(data.wood), int(data.stone), int(data.gold)]
-	button.custom_minimum_size = Vector2(122, 58)
+	button.custom_minimum_size = Vector2(132, 76)
 	button.tooltip_text = "%s\nCost: %d wood, %d stone, %d gold\nCategory: %s" % [title, int(data.wood), int(data.stone), int(data.gold), str(data.kind).capitalize()]
 	var building_icon_path := "res://assets/ui/buildings/%s.svg" % key
 	if ResourceLoader.exists(building_icon_path):
 		button.icon = load(building_icon_path)
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.icon_max_width = 44
 	button.pressed.connect(_select_building.bind(key))
 	parent.add_child(button)
 	build_buttons[key] = button
