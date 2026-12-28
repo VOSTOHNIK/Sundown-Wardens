@@ -2187,7 +2187,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			_issue_army_order()
 
-	func _select_building(key: String) -> void:
+func _select_building(key: String) -> void:
 	if not BUILDINGS.has(key):
 		return
 	placing_type = key
