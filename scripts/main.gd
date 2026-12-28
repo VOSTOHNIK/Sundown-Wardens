@@ -530,7 +530,6 @@ func _create_ui() -> void:
 		category_button.add_theme_font_size_override("font_size", 11)
 		category_button.pressed.connect(_on_build_category_selected.bind(category_index))
 		build_category_row.add_child(category_button)
-		build_category_buttons.append(category_button)
 	build_category_option = OptionButton.new()
 	build_category_option.add_item("Defenses & Towers", 0)
 	build_category_option.add_item("Economy & Industry", 1)
