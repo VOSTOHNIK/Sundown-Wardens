@@ -57,7 +57,7 @@ var morale := 65.0
 var stability := 72.0
 var disease := 0.0
 var unrest := 0.0
-var event_cooldown := 0.0
+var event_cooldown := 55.0
 var active_policy := "none"
 var policy_timer := 0.0
 var policy_cooldown := 0.0
@@ -115,7 +115,17 @@ func advance(delta: float, climate: WorldClimate, snapshot: Dictionary) -> Dicti
 	morale = clampf(morale + float(effects.get("morale_per_minute", 0.0)) * delta / 60.0, 0.0, 100.0)
 	stability = clampf(stability + float(effects.get("stability_per_minute", 0.0)) * delta / 60.0, 0.0, 100.0)
 	if disease > 0.0:
-		disease = maxf(0.0, disease - delta * (0.012 if active_policy == "healers" else 0.004))
+		var disease_recovery := 0.004
+		if active_policy == "healers":
+			disease_recovery = 0.012
+		if has_perk("medicine"):
+			disease_recovery *= 1.4
+		if bool(crisis_flags.get("volunteer_healers", false)):
+			disease_recovery *= 1.2
+		disease = maxf(0.0, disease - delta * disease_recovery)
+		if disease >= 75.0:
+			morale = maxf(0.0, morale - delta * 0.012)
+			stability = maxf(0.0, stability - delta * 0.008)
 	if morale < 25.0:
 		unrest = clampf(unrest + delta * 0.025, 0.0, 100.0)
 	elif morale > 60.0:
@@ -332,14 +342,28 @@ func get_modifier(key: String) -> float:
 	return result
 
 func get_resource_modifier(resource_id: String) -> float:
-	return get_modifier(resource_id)
+	var result := get_modifier(resource_id) * get_perk_modifier(resource_id)
+	if morale < 25.0:
+		result *= 0.86
+	elif morale >= 80.0:
+		result *= 1.05
+	if resource_id == "iron" and bool(crisis_flags.get("foundry_closed", false)):
+		result *= 0.78
+	if resource_id == "gold" and bool(crisis_flags.get("bridge_damaged", false)):
+		result *= 0.88
+	if resource_id == "food" and bool(crisis_flags.get("cellar_damp", false)):
+		result *= 0.92
+	return result
 
 func get_upkeep_modifier() -> float:
-	return get_modifier("food_upkeep") * get_modifier("upkeep")
+	var result := get_modifier("food_upkeep") * get_modifier("upkeep") * get_perk_modifier("food_upkeep")
+	if disease >= 50.0:
+		result *= 1.08
+	return result
 
 func get_combat_modifier(kind: String) -> float:
 	if kind == "army":
-		return get_modifier("army_damage")
+		return get_modifier("army_damage") * get_perk_modifier("army_damage")
 	if kind == "tower":
 		return get_modifier("tower_damage")
 	if kind == "enemy":
@@ -350,7 +374,10 @@ func get_repair_discount() -> float:
 	return clampf(get_modifier("repair_discount"), 0.0, 0.5)
 
 func get_growth_modifier() -> float:
-	return get_modifier("growth")
+	var result := get_modifier("growth") * get_perk_modifier("growth")
+	if disease >= 70.0:
+		result *= 0.72
+	return result
 
 func get_morale_title() -> String:
 	if morale >= 80.0:
@@ -493,12 +520,28 @@ func get_perk_ids() -> Array[String]:
 	return ["stewardship","discipline","medicine","logistics","inspiration"]
 
 func unlock_perk(perk_id: String) -> bool:
-	if council_perks.has(perk_id) or council_level < 2:
+	if council_perks.has(perk_id):
 		return false
-	if not get_perk_ids().has(perk_id):
+	var required_level := get_perk_required_level(perk_id)
+	if required_level <= 0 or council_level < required_level:
 		return false
 	council_perks.append(perk_id)
 	return true
+
+func get_perk_required_level(perk_id: String) -> int:
+	match perk_id:
+		"stewardship", "discipline": return 2
+		"medicine", "logistics": return 3
+		"inspiration": return 4
+	return 0
+
+func get_perk_status(perk_id: String) -> String:
+	if has_perk(perk_id):
+		return "UNLOCKED"
+	var required_level := get_perk_required_level(perk_id)
+	if council_level < required_level:
+		return "Requires council level %d" % required_level
+	return "Available to unlock"
 
 func has_perk(perk_id: String) -> bool:
 	return council_perks.has(perk_id)
@@ -591,7 +634,7 @@ func reset() -> void:
 	stability = 72.0
 	disease = 0.0
 	unrest = 0.0
-	event_cooldown = 0.0
+	event_cooldown = 55.0
 	active_policy = "none"
 	policy_timer = 0.0
 	policy_cooldown = 0.0
