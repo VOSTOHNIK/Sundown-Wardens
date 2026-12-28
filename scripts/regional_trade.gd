@@ -1,5 +1,4 @@
 extends RefCounted
-class_name RegionalTrade
 
 const RESOURCE_IDS := ["wood", "stone", "gold", "food", "iron"]
 const BASE_PRICES := {"wood":1.0,"stone":1.25,"gold":1.0,"food":0.85,"iron":2.4}
@@ -418,8 +417,10 @@ func set_route_danger(route_name: String, danger: float) -> void:
 func improve_route(route_name: String, timber_cost: int, stone_cost: int) -> Dictionary:
 	if not route_status.has(route_name):
 		return {"ok":false,"message":"Unknown route."}
-	if not remove_resource("wood", timber_cost, "road improvement") or not remove_resource("stone", stone_cost, "road improvement"):
+	if get_available("wood") < timber_cost or get_available("stone") < stone_cost:
 		return {"ok":false,"message":"Not enough materials to improve this road."}
+	remove_resource("wood", timber_cost, "road improvement")
+	remove_resource("stone", stone_cost, "road improvement")
 	var route: Dictionary = route_status[route_name]
 	route.danger = maxf(0.02, float(route.danger) - 0.08)
 	route.travel_modifier = maxf(0.55, float(route.travel_modifier) - 0.08)
