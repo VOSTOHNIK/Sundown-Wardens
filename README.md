@@ -1,6 +1,9 @@
-# Sundown Wardens — Prototype 0.8
+# Sundown Wardens — Prototype 0.9
 
 Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
+
+## New in 0.9 — Wall Repairs
+- The HUD now includes a wall repair action. Each repair costs 8 wood and 12 stone and restores up to 120 HP to the most damaged wall segment, including rebuilding a destroyed segment.
 
 ## New in 0.8 — Destructible Siege Wall
 - Every central wall segment is now an independent object with 240 HP.
@@ -33,7 +36,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 
 ## Validation
 - The GitHub project structure has been repaired on the `development` branch: the configured main scene and its script now exist at the paths referenced by `project.godot` and `main.tscn`.
-- Prototype 0.7 was confirmed running by the user in Godot 4.8. Prototype 0.8 adds the destructible wall system and still needs a fresh runtime check in Godot 4.8.
+- Prototype 0.7 and 0.8 were confirmed running by the user in Godot 4.8. Prototype 0.9 adds wall repairs and needs a fresh runtime check.
 
 ## Controls
 WASD/arrows move camera; mouse wheel zoom; click build button then ground to place; click structure to select; Upgrade selected; Sell selected; Esc pause/cancel. Speed x1–x5 controls simulation.
