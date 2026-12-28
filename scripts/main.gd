@@ -1055,8 +1055,8 @@ func _create_ui() -> void:
 		unit_card.icon = load("res://assets/ui/units/%s.svg" % str(unit_key))
 		unit_card.expand_icon = true
 		unit_card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		card.icon_max_width = 48
+		unit_card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		unit_card.icon_max_width = 48
 		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d\nHealth %.0f • Damage %.0f • Range %.1f" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold), float(unit_cost.hp), float(unit_cost.damage), float(unit_cost.range)]
 		unit_card.add_theme_font_size_override("font_size", 11)
 		unit_card.pressed.connect(_on_recruit_card_pressed.bind(recruit_option.item_count - 1))
