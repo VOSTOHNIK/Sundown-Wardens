@@ -1506,6 +1506,8 @@ func _menu_new_game() -> void:
 	_generate_random_route()
 	resources = {"wood": 120, "stone": 90, "gold": 35, "food": 45, "iron": 0}
 	technology_system.load_state([])
+	world_climate.reset()
+	settlement_council.reset()
 	population = 8
 	employed_workers = 0
 	available_jobs = 0
@@ -1926,7 +1928,7 @@ func _update_soldiers(delta: float) -> void:
 			if cooldown <= 0.0:
 				var target_data: Dictionary = enemies[target_index]
 				var veteran_rank := clampi(int(soldier_data.get("rank", 0)), 0, 3)
-				var damage: float = float(stats.damage) * float(relic_army_damage) * float(technology_system.multiplier("army_damage")) * (1.0 + float(veteran_rank) * 0.07)
+				var damage: float = float(stats.damage) * float(relic_army_damage) * float(technology_system.multiplier("army_damage")) * (1.0 + float(veteran_rank) * 0.07) * world_climate.get_modifier("army") * settlement_council.get_combat_modifier("army")
 				var troop_type := str(soldier_data.type)
 				var enemy_type := str(target_data.type)
 				if troop_type == "crossbow" and enemy_type in ["armored", "siege_titan", "brute"]:
@@ -2445,7 +2447,7 @@ func _update_enemies(delta: float) -> void:
 			var travel_direction := Vector3(offset.x, 0.0, offset.z)
 			if travel_direction.length_squared() > 0.001:
 				enemy_node.rotation.y = atan2(travel_direction.x, travel_direction.z)
-			enemy_node.position += offset.normalized() * float(enemy_data.speed) * (0.48 if float(enemy_data.get("slow_timer", 0.0)) > 0.0 else 1.0) * delta
+			enemy_node.position += offset.normalized() * float(enemy_data.speed) * world_climate.get_modifier("enemy") * settlement_council.get_combat_modifier("enemy") * (0.48 if float(enemy_data.get("slow_timer", 0.0)) > 0.0 else 1.0) * delta
 
 
 func _get_repair_material_cost(base_cost: int) -> int:
@@ -2631,7 +2633,7 @@ func _update_towers(delta: float) -> void:
 				nearest = distance
 				target_index = enemy_index
 		if target_index >= 0:
-			var damage: float = float(stats.damage) * float(relic_tower_damage) * float(technology_system.multiplier("tower_damage")) * (1.0 + 0.25 * float(level - 1))
+			var damage: float = float(stats.damage) * float(relic_tower_damage) * float(technology_system.multiplier("tower_damage")) * (1.0 + 0.25 * float(level - 1)) * world_climate.get_modifier("tower") * settlement_council.get_combat_modifier("tower")
 			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed), str(entry.type))
 			tower_cooldowns[i] = float(stats.interval) * pow(0.92, float(level - 1))
 
@@ -2744,6 +2746,19 @@ func _process(delta: float) -> void:
 	if placing_type != "":
 		_update_ghost()
 	var game_delta := delta * game_speed
+	var climate_result: Dictionary = world_climate.advance(game_delta)
+	var council_snapshot := {"food":int(resources.food), "iron":int(resources.iron), "wave":wave_number, "population":population, "housing":_get_housing_capacity(), "pending_event":pending_settlement_event}
+	var council_result: Dictionary = settlement_council.advance(game_delta, world_climate, council_snapshot)
+	if not str(council_result.get("event_id", "")).is_empty() and pending_settlement_event.is_empty():
+		_show_council_event(str(council_result.event_id))
+	if bool(climate_result.get("storm_tick", false)):
+		_apply_storm_damage()
+	if bool(climate_result.get("season_changed", false)):
+		status_label.text = "The season has turned: %s. %s" % [world_climate.get_season_title(), world_climate.get_season_strategy()]
+	if bool(climate_result.get("weather_changed", false)):
+		status_label.text = "Weather shift: %s. %s" % [world_climate.get_weather_title(), world_climate.get_recommended_action()]
+	if bool(climate_result.get("weather_changed", false)) or bool(climate_result.get("season_changed", false)) or bool(council_result.get("policy_expired", false)):
+		_update_council_panel()
 	_update_wave_spawning(game_delta)
 	_update_enemies(game_delta)
 	_update_towers(game_delta)
@@ -2751,11 +2766,7 @@ func _process(delta: float) -> void:
 	_update_soldiers(game_delta)
 	elapsed += game_delta
 	population_growth_timer += game_delta
-	if pending_settlement_event.is_empty():
-		settlement_event_timer += game_delta
-		if settlement_event_timer >= 75.0:
-			settlement_event_timer = 0.0
-			_trigger_settlement_event()
+	settlement_event_timer += game_delta
 	var growth_interval: float = 30.0 / float(technology_system.multiplier("growth"))
 	if population_growth_timer >= growth_interval:
 		population_growth_timer -= growth_interval
@@ -3539,7 +3550,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"researched_technologies": technology_system.save_state(), "population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
+	var payload := {"world_climate":world_climate.save_state(), "settlement_council":settlement_council.save_state(), "researched_technologies": technology_system.save_state(), "population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -3578,7 +3589,9 @@ func _load_game() -> void:
 	population = clampi(int(parsed.get("population", 8)), 0, 500)
 	population_growth_timer = clampf(float(parsed.get("population_growth_timer", 0.0)), 0.0, 30.0)
 	starvation_cycles = clampi(int(parsed.get("starvation_cycles", 0)), 0, 3)
-	settlement_event_timer = clampf(float(parsed.get("settlement_event_timer", 0.0)), 0.0, 75.0)
+	settlement_event_timer = clampf(float(parsed.get("settlement_event_timer", 0.0)), 0.0, 999999.0)
+	world_climate.load_state(parsed.get("world_climate", {}))
+	settlement_council.load_state(parsed.get("settlement_council", {}))
 	pending_settlement_event = ""
 	if settlement_event_label != null:
 		settlement_event_label.visible = false
