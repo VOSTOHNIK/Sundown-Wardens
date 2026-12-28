@@ -18,6 +18,10 @@ const BUILDINGS := {
 	"ballista_tower": {"title": "Ballista Tower", "wood": 35, "stone": 38, "gold": 12, "kind": "defense"},
 	"lumber_camp": {"title": "Lumber Camp", "wood": 20, "stone": 5, "gold": 0, "kind": "wood"},
 	"quarry": {"title": "Quarry", "wood": 20, "stone": 10, "gold": 0, "kind": "stone"},
+	"farm": {"title": "Farm", "wood": 28, "stone": 8, "gold": 0, "kind": "food"},
+	"iron_mine": {"title": "Iron Mine", "wood": 35, "stone": 25, "gold": 8, "kind": "iron"},
+	"market": {"title": "Market", "wood": 45, "stone": 20, "gold": 10, "kind": "gold"},
+	"barracks": {"title": "Barracks", "wood": 55, "stone": 45, "gold": 20, "kind": "military"},
 	"wall": {"title": "Outer Barricade", "wood": 18, "stone": 20, "gold": 0, "kind": "obstacle"},
 	"spike_trap": {"title": "Spike Trap", "wood": 25, "stone": 10, "gold": 5, "kind": "trap"},
 	"tar_pit": {"title": "Tar Pit", "wood": 20, "stone": 8, "gold": 12, "kind": "trap"}
@@ -42,7 +46,7 @@ var selection_label: Label
 var status_label: Label
 var build_buttons: Dictionary = {}
 var selected_index := -1
-var resources := {"wood": 120, "stone": 90, "gold": 35}
+var resources := {"wood": 120, "stone": 90, "gold": 35, "food": 45, "iron": 0}
 var elapsed := 0.0
 var ground_material: StandardMaterial3D
 var ghost_material: StandardMaterial3D
@@ -84,6 +88,15 @@ var wall_segments: Dictionary = {}
 var breach_target_y := GATE_GRID_Y
 var wall_health_label: Label
 var castle_health_label: Label
+var army_label: Label
+var soldiers: Array[Dictionary] = []
+var soldier_cooldowns: Dictionary = {}
+const UNIT_DATA := {
+	"swordsman": {"title": "Swordsman", "food": 12, "iron": 2, "gold": 8, "hp": 110.0, "damage": 17.0, "range": 3.2, "interval": 0.9, "speed": 0.0},
+	"archer": {"title": "Archer", "food": 10, "iron": 1, "gold": 14, "hp": 65.0, "damage": 13.0, "range": 11.0, "interval": 1.15, "speed": 0.0},
+	"spearman": {"title": "Spearman", "food": 14, "iron": 3, "gold": 10, "hp": 95.0, "damage": 25.0, "range": 3.8, "interval": 1.3, "speed": 0.0},
+	"knight": {"title": "Knight", "food": 20, "iron": 8, "gold": 35, "hp": 190.0, "damage": 38.0, "range": 4.0, "interval": 1.0, "speed": 0.0}
+}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -284,6 +297,10 @@ func _create_ui() -> void:
 	_add_build_button(grid, "ballista_tower", "Ballista")
 	_add_build_button(grid, "lumber_camp", "Lumber Camp")
 	_add_build_button(grid, "quarry", "Quarry")
+	_add_build_button(grid, "farm", "Farm")
+	_add_build_button(grid, "iron_mine", "Iron Mine")
+	_add_build_button(grid, "market", "Market")
+	_add_build_button(grid, "barracks", "Barracks")
 	_add_build_button(grid, "wall", "Outer Barricade")
 	_add_build_button(grid, "spike_trap", "Spike Trap")
 	_add_build_button(grid, "tar_pit", "Tar Pit")
@@ -310,6 +327,23 @@ func _create_ui() -> void:
 	cancel_button.text = "Cancel build"
 	cancel_button.pressed.connect(_cancel_build)
 	actions.add_child(cancel_button)
+
+	var army_heading := Label.new()
+	army_heading.text = "ARMY RECRUITMENT (requires a Barracks)"
+	column.add_child(army_heading)
+	army_label = Label.new()
+	army_label.text = "Army: 0 soldiers"
+	column.add_child(army_label)
+	var recruit_grid := GridContainer.new()
+	recruit_grid.columns = 2
+	column.add_child(recruit_grid)
+	for unit_key in UNIT_DATA.keys():
+		var recruit_button := Button.new()
+		var unit_cost: Dictionary = UNIT_DATA[unit_key]
+		recruit_button.text = "%s\n%dF / %dI / %dG" % [unit_key.capitalize(), unit_cost.food, unit_cost.iron, unit_cost.gold]
+		recruit_button.custom_minimum_size = Vector2(150, 42)
+		recruit_button.pressed.connect(_recruit_unit.bind(str(unit_key)))
+		recruit_grid.add_child(recruit_button)
 
 	var save_row := HBoxContainer.new()
 	column.add_child(save_row)
@@ -375,7 +409,7 @@ func _create_ui() -> void:
 	speed_row.add_child(speed_label)
 
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.1"
+	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.2"
 	footer.position = Vector2(16, 872)
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
@@ -644,6 +678,109 @@ func _create_core() -> void:
 	core_node.add_child(roof)
 	core_node.position = Vector3(-22.0, 0.0, 0.0)
 	add_child(core_node)
+
+func _has_barracks() -> bool:
+	for entry in buildings:
+		if str(entry.type) == "barracks":
+			return true
+	return false
+
+func _recruit_unit(unit_type: String) -> void:
+	if not _has_barracks():
+		status_label.text = "Build a Barracks before recruiting soldiers."
+		return
+	if not UNIT_DATA.has(unit_type):
+		return
+	var cost: Dictionary = UNIT_DATA[unit_type]
+	if int(resources.food) < int(cost.food) or int(resources.iron) < int(cost.iron) or int(resources.gold) < int(cost.gold):
+		status_label.text = "Not enough food, iron or gold to recruit this unit."
+		return
+	resources.food -= int(cost.food)
+	resources.iron -= int(cost.iron)
+	resources.gold -= int(cost.gold)
+	_add_soldier(unit_type)
+	status_label.text = "%s recruited." % str(cost.title)
+	_update_ui()
+
+func _add_soldier(unit_type: String) -> void:
+	if not UNIT_DATA.has(unit_type):
+		return
+	var stats: Dictionary = UNIT_DATA[unit_type]
+	var index := soldiers.size()
+	var soldier := Node3D.new()
+	soldier.name = str(stats.title) + "_" + str(index + 1)
+	var armor := StandardMaterial3D.new()
+	armor.albedo_color = Color(0.42, 0.48, 0.55) if unit_type == "knight" else (Color(0.34, 0.39, 0.30) if unit_type == "spearman" else Color(0.40, 0.30, 0.22))
+	var body := MeshInstance3D.new()
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.22 if unit_type != "knight" else 0.28
+	body_mesh.height = 1.15 if unit_type != "knight" else 1.4
+	body.mesh = body_mesh
+	body.position.y = 0.72
+	body.material_override = armor
+	soldier.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.2
+	head.mesh = head_mesh
+	head.position.y = 1.48
+	head.material_override = _make_unshaded(Color(0.65, 0.48, 0.34))
+	soldier.add_child(head)
+	var weapon := MeshInstance3D.new()
+	var weapon_mesh := BoxMesh.new()
+	weapon_mesh.size = Vector3(0.08, 0.85, 0.08) if unit_type != "archer" else Vector3(0.10, 0.65, 0.10)
+	weapon.mesh = weapon_mesh
+	weapon.position = Vector3(0.34, 0.9, 0.0)
+	weapon.material_override = _make_unshaded(Color(0.72, 0.68, 0.55))
+	soldier.add_child(weapon)
+	var slot := index % 8
+	var row := int(index / 8)
+	soldier.position = Vector3(-17.0 + float(row) * 1.0, 0.0, -7.0 + float(slot) * 1.8)
+	add_child(soldier)
+	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp)})
+	soldier_cooldowns[index] = randf_range(0.0, 0.4)
+
+func _clear_soldiers() -> void:
+	for soldier_data in soldiers:
+		var node: Node3D = soldier_data.node
+		if is_instance_valid(node) and node.is_inside_tree():
+			node.queue_free()
+	soldiers.clear()
+	soldier_cooldowns.clear()
+
+func _get_saved_army() -> Array[String]:
+	var saved: Array[String] = []
+	for soldier_data in soldiers:
+		saved.append(str(soldier_data.type))
+	return saved
+
+func _update_soldiers(delta: float) -> void:
+	for i in range(soldiers.size()):
+		var soldier_data: Dictionary = soldiers[i]
+		var stats: Dictionary = UNIT_DATA[str(soldier_data.type)]
+		var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
+		if cooldown > 0.0:
+			soldier_cooldowns[i] = cooldown
+			continue
+		var soldier_node: Node3D = soldier_data.node
+		var target_index := -1
+		var best_distance := float(stats.range)
+		for enemy_index in range(enemies.size()):
+			var enemy_node: Node3D = enemies[enemy_index].node
+			var distance := Vector2(soldier_node.position.x - enemy_node.position.x, soldier_node.position.z - enemy_node.position.z).length()
+			if distance < best_distance:
+				best_distance = distance
+				target_index = enemy_index
+		if target_index >= 0:
+			var target_data: Dictionary = enemies[target_index]
+			target_data.hp = float(target_data.hp) - float(stats.damage)
+			enemies[target_index] = target_data
+			var target_node: Node3D = target_data.node
+			if float(target_data.hp) <= 0.0:
+				_remove_enemy(target_index)
+			soldier_cooldowns[i] = float(stats.interval)
+		else:
+			soldier_cooldowns[i] = 0.25
 
 func _start_wave() -> void:
 	if wave_active or core_health <= 0:
@@ -1211,6 +1348,7 @@ func _process(delta: float) -> void:
 	_update_enemies(game_delta)
 	_update_towers(game_delta)
 	_update_projectiles(game_delta)
+	_update_soldiers(game_delta)
 	elapsed += game_delta
 	if elapsed >= 5.0:
 		elapsed = 0.0
@@ -1354,6 +1492,26 @@ func _make_building_visual(kind: String, level: int) -> Node3D:
 			(body_mesh as SphereMesh).height = 1.1
 			body_height = 0.55
 			body_mat.albedo_color = Color(0.43, 0.46, 0.47)
+		"farm":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.45, 0.8, 1.2)
+			body_height = 0.55
+			body_mat.albedo_color = Color(0.55, 0.48, 0.22)
+		"iron_mine":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.25, 1.15, 1.1)
+			body_height = 0.7
+			body_mat.albedo_color = Color(0.30, 0.34, 0.37)
+		"market":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.5, 1.1, 1.3)
+			body_height = 0.72
+			body_mat.albedo_color = Color(0.55, 0.32, 0.18)
+		"barracks":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.65, 1.35, 1.35)
+			body_height = 0.85
+			body_mat.albedo_color = Color(0.35, 0.27, 0.22)
 		"wall":
 			body_mesh = BoxMesh.new()
 			(body_mesh as BoxMesh).size = Vector3(1.9, 1.15, 0.75)
@@ -1443,14 +1601,25 @@ func _upgrade_selected() -> void:
 func _produce_resources() -> void:
 	var wood_rate := 0
 	var stone_rate := 0
+	var food_rate := 0
+	var iron_rate := 0
+	var gold_rate := 0
 	for entry in buildings:
 		var amount := int(entry.level)
 		if entry.type == "lumber_camp": wood_rate += amount * 2
 		elif entry.type == "quarry": stone_rate += amount * 2
+		elif entry.type == "farm": food_rate += amount * 3
+		elif entry.type == "iron_mine": iron_rate += amount
+		elif entry.type == "market": gold_rate += amount
 	resources.wood += wood_rate
 	resources.stone += stone_rate
-	if wood_rate > 0 or stone_rate > 0:
-		status_label.text = "Production: +%d wood, +%d stone (every 5 sec)." % [wood_rate, stone_rate]
+	resources.food += food_rate
+	resources.iron += iron_rate
+	resources.gold += gold_rate
+	var upkeep := int(ceil(float(soldiers.size()) * 0.25))
+	resources.food = maxi(0, int(resources.food) - upkeep)
+	if wood_rate > 0 or stone_rate > 0 or food_rate > 0 or iron_rate > 0 or gold_rate > 0:
+		status_label.text = "Production / 5 sec: +%d wood, +%d stone, +%d food, +%d iron, +%d gold. Army upkeep: -%d food." % [wood_rate, stone_rate, food_rate, iron_rate, gold_rate, upkeep]
 	_update_ui()
 
 func _save_game() -> void:
@@ -1461,7 +1630,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health}
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army()]
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -1507,7 +1676,10 @@ func _load_game() -> void:
 	buildings.clear()
 	placed_cells.clear()
 	selected_index = -1
-	resources = {"wood": int(parsed.resources.get("wood", 0)), "stone": int(parsed.resources.get("stone", 0)), "gold": int(parsed.resources.get("gold", 0))}
+	resources = {"wood": int(parsed.resources.get("wood", 0)), "stone": int(parsed.resources.get("stone", 0)), "gold": int(parsed.resources.get("gold", 0)), "food": int(parsed.resources.get("food", 45)), "iron": int(parsed.resources.get("iron", 0))}
+	_clear_soldiers()
+	for saved_unit in parsed.get("army", []):
+		_add_soldier(str(saved_unit))
 	for saved in parsed.buildings:
 		var kind := str(saved.get("type", ""))
 		if not BUILDINGS.has(kind): continue
@@ -1563,7 +1735,9 @@ func _sell_selected() -> void:
 
 func _update_ui() -> void:
 	if ui_label == null: return
-	ui_label.text = "SUNDOWN WARDENS\nWood: %d   Stone: %d   Gold: %d\nBuildings: %d   Enemies: %d" % [resources.wood, resources.stone, resources.gold, buildings.size(), enemies.size()]
+	ui_label.text = "SUNDOWN WARDENS\nWood: %d   Stone: %d   Gold: %d\nFood: %d   Iron: %d\nBuildings: %d   Army: %d   Enemies: %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
+	if army_label != null:
+		army_label.text = "Army: %d soldiers • Food upkeep: %d / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
 		combat_label.text = "Wave %d • Core: %d HP" % [wave_number, core_health]
 	if gate_health_label != null:
@@ -1589,7 +1763,7 @@ func _update_ui() -> void:
 			var interval := float(stats.interval) * pow(0.92, float(level - 1))
 			building_info_label.text = "%s\nDamage: %.0f\nRange: %.1f m\nFire interval: %.2f sec\nRate: %.2f shots/sec\nApprox. DPS: %.1f\nProjectile speed: %.0f m/s" % [stats.role, damage, radius, interval, 1.0 / interval, damage / interval, stats.projectile_speed]
 		else:
-			building_info_label.text = "This structure does not attack.\nUpgrade cost: %d wood / %d stone." % [20 * int(entry.level), 15 * int(entry.level)]
+			building_info_label.text = "Production structure. Upgrade cost: %d wood / %d stone." % [20 * int(entry.level), 15 * int(entry.level)]
 	else:
 		selection_label.text = "No building selected"
 		building_info_label.text = "Select a tower to inspect damage, range, fire rate and DPS."
