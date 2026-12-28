@@ -7,7 +7,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 - Added Farm (+3 Food per level every 5 seconds), Iron Mine (+1 Iron per level every 5 seconds), and Market (+1 Gold per level every 5 seconds).
 - Added Barracks. A Barracks is required to recruit troops.
 - Added recruitable Swordsmen, Archers, Spearmen and Knights, each with different health, damage, attack range, attack interval and recruitment costs.
-- Soldiers automatically attack nearby monsters within their weapon range and are saved/loaded with the settlement.
+- Soldiers automatically attack nearby monsters within their weapon range and are saved/loaded with the settlement. The garrison is currently capped at 24 troops.
 - Army upkeep consumes Food every production cycle; recruit carefully and expand food production to support a larger force.
 
 ## New in 1.1 — Castle Assault & Outer Defenses
@@ -57,7 +57,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 
 ## Validation
 - The GitHub project structure has been repaired on the `development` branch: the configured main scene and its script now exist at the paths referenced by `project.godot` and `main.tscn`.
-- Prototype 0.7, 0.8, 1.0 and 1.1 were confirmed running by the user in Godot 4.8. Prototype 1.2 adds kingdom economy and recruitable troops and needs a fresh runtime check.
+- Prototype 0.7, 0.8, 1.0 and 1.1 were confirmed running by the user in Godot 4.8. Prototype 1.2 adds kingdom economy and recruitable troops and needs a fresh runtime check. Troops currently act as a stationary automatic garrison; player-issued movement orders, soldier casualties, unit upgrades and active field formations are future work.
 
 ## Controls
 WASD/arrows move camera; mouse wheel zoom; click build button then ground to place; click structure to select; Upgrade selected; Sell selected; Esc pause/cancel. Speed x1–x5 controls simulation.
