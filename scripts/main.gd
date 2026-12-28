@@ -96,6 +96,9 @@ var build_category_option: OptionButton
 var build_option: OptionButton
 var build_card_grid: GridContainer
 var build_category_row: HBoxContainer
+var recruit_card_grid: GridContainer
+var research_panel: VBoxContainer
+var research_toggle_button: Button
 var active_build_category := 0
 var recruit_option: OptionButton
 var soldiers: Array[Dictionary] = []
@@ -607,22 +610,35 @@ func _create_ui() -> void:
 	actions.add_child(cancel_button)
 	column.add_child(HSeparator.new())
 	var army_heading := Label.new()
-	army_heading.text = "ARMY RECRUITMENT"
-	army_heading.add_theme_font_size_override("font_size", 16)
+	army_heading.text = "⚔  GARRISON"
+	army_heading.add_theme_font_size_override("font_size", 14)
 	column.add_child(army_heading)
 	army_label = Label.new()
 	column.add_child(army_label)
 	recruit_option = OptionButton.new()
 	recruit_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	recruit_option.visible = false
+	column.add_child(recruit_option)
+	recruit_card_grid = GridContainer.new()
+	recruit_card_grid.columns = 6
+	recruit_card_grid.add_theme_constant_override("h_separation", 6)
+	recruit_card_grid.add_theme_constant_override("v_separation", 6)
+	column.add_child(recruit_card_grid)
+	var unit_icons := {"swordsman":"⚔", "archer":"🏹", "spearman":"🔱", "knight":"🛡", "crossbow":"弩", "guardian":"♜"}
 	for unit_key in UNIT_DATA.keys():
 		var unit_cost: Dictionary = UNIT_DATA[unit_key]
-		recruit_option.add_item("%s  •  %d Food / %d Iron / %d Gold" % [unit_cost.title, unit_cost.food, unit_cost.iron, unit_cost.gold])
+		recruit_option.add_item(str(unit_cost.title), recruit_option.item_count)
 		recruit_option.set_item_metadata(recruit_option.item_count - 1, str(unit_key))
-	if recruit_option.item_count > 0:
-		recruit_option.select(0)
-	column.add_child(recruit_option)
+		var unit_card := Button.new()
+		unit_card.custom_minimum_size = Vector2(92, 82)
+		unit_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		unit_card.text = "%s\n%s\n🍖%d  ⚙%d  🪙%d" % [str(unit_icons.get(unit_key, "⚔")), str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
+		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
+		unit_card.add_theme_font_size_override("font_size", 13)
+		unit_card.pressed.connect(_on_recruit_card_pressed.bind(recruit_option.item_count - 1))
+		recruit_card_grid.add_child(unit_card)
 	var recruit_button := Button.new()
-	recruit_button.text = "Recruit selected unit"
+	recruit_button.text = "＋  RECRUIT"
 	recruit_button.pressed.connect(_recruit_selected_unit)
 	column.add_child(recruit_button)
 	army_order_label = Label.new()
@@ -653,25 +669,35 @@ func _create_ui() -> void:
 	reward_button.pressed.connect(_claim_battle_reward)
 	column.add_child(reward_button)
 	column.add_child(HSeparator.new())
+	research_toggle_button = Button.new()
+	research_toggle_button.text = "🔬"
+	research_toggle_button.custom_minimum_size = Vector2(54, 42)
+	research_toggle_button.tooltip_text = "Warden Academy / Research"
+	research_toggle_button.pressed.connect(_toggle_research_panel)
+	column.add_child(research_toggle_button)
+	research_panel = VBoxContainer.new()
+	research_panel.visible = false
+	research_panel.add_theme_constant_override("separation", 5)
+	column.add_child(research_panel)
 	var research_heading := Label.new()
-	research_heading.text = "WARDEN ACADEMY • TECHNOLOGY"
-	research_heading.add_theme_font_size_override("font_size", 15)
-	column.add_child(research_heading)
+	research_heading.text = "🔬  ACADEMY"
+	research_heading.add_theme_font_size_override("font_size", 14)
+	research_panel.add_child(research_heading)
 	technology_option = OptionButton.new()
 	technology_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for technology_id in technology_system.get_ids():
 		var technology_data: Dictionary = TechnologySystem.TECHNOLOGIES[technology_id]
-		technology_option.add_item("%s  •  %s" % [technology_data.title, technology_data.branch])
+		technology_option.add_item("%s · %s" % [technology_data.title, technology_data.branch])
 		technology_option.set_item_metadata(technology_option.item_count - 1, technology_id)
-	column.add_child(technology_option)
+	research_panel.add_child(technology_option)
 	var research_button := Button.new()
-	research_button.text = "Research selected technology"
+	research_button.text = "＋  RESEARCH"
 	research_button.pressed.connect(_research_selected_technology)
-	column.add_child(research_button)
+	research_panel.add_child(research_button)
 	technology_status_label = Label.new()
 	technology_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	technology_status_label.add_theme_font_size_override("font_size", 11)
-	column.add_child(technology_status_label)
+	technology_status_label.add_theme_font_size_override("font_size", 10)
+	research_panel.add_child(technology_status_label)
 	column.add_child(HSeparator.new())
 	var siege_heading := Label.new()
 	siege_heading.text = "SIEGE COMMAND"
@@ -778,6 +804,22 @@ func _claim_battle_reward() -> void:
 	status_label.text = "Relic claimed: %s." % relic_names[-1]
 	_update_ui()
 
+
+func _on_recruit_card_pressed(index: int) -> void:
+	if recruit_option == null or index < 0 or index >= recruit_option.item_count:
+		return
+	recruit_option.select(index)
+	_recruit_selected_unit()
+
+func _toggle_research_panel() -> void:
+	if research_panel == null:
+		return
+	research_panel.visible = not research_panel.visible
+	if research_panel.visible:
+		research_toggle_button.text = "✕"
+	else:
+		research_toggle_button.text = "🔬"
+
 func _on_build_category_selected(index: int) -> void:
 	if build_option == null:
 		return
@@ -808,11 +850,11 @@ func _on_build_category_selected(index: int) -> void:
 		build_option.add_item("%s  •  %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold])
 		build_option.set_item_metadata(option_index, key)
 		var card := Button.new()
-		card.custom_minimum_size = Vector2(112, 104)
+		card.custom_minimum_size = Vector2(92, 92)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.clip_text = true
-		card.text = "%s\n%s\n%d W  •  %d S  •  %d G" % [str(icon_map.get(key, "◆")), title, data.wood, data.stone, data.gold]
-		card.add_theme_font_size_override("font_size", 12)
+		card.text = "%s\n%s\n🪵%d  🪨%d  🪙%d" % [str(icon_map.get(key, "◆")), title, data.wood, data.stone, data.gold]
+		card.add_theme_font_size_override("font_size", 14)
 		card.add_theme_color_override("font_color", Color(0.91, 0.87, 0.74))
 		card.tooltip_text = "%s\nCost: %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold]
 		card.pressed.connect(_on_build_option_selected.bind(option_index))
@@ -2904,24 +2946,24 @@ func _update_ui() -> void:
 	if ui_label == null: return
 	if objective_label != null:
 		if campaign_objective_index >= CAMPAIGN_OBJECTIVES.size():
-			objective_label.text = "WARDEN'S CHARTER COMPLETE\nAll founding mandates have been fulfilled."
+			objective_label.text = "🏆 CHARTER COMPLETE"
 		else:
 			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
-			objective_label.text = "WARDEN'S CHARTER  •  %d / %d\n%s\n%s  (%d / %d)" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), str(current_objective.description), campaign_objective_progress, int(current_objective.target)]
+			objective_label.text = "📜 %d/%d  %s  %d/%d" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), campaign_objective_progress, int(current_objective.target)]
 	ui_label.text = "WOOD %d     STONE %d     GOLD %d     FOOD %d     IRON %d     |     BUILDINGS %d   ARMY %d   ENEMIES %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
 	if technology_status_label != null:
 		var selected_technology := ""
 		if technology_option != null and technology_option.selected >= 0 and technology_option.selected < technology_option.item_count:
 			selected_technology = str(technology_option.get_item_metadata(technology_option.selected))
 		var selected_status: String = str(technology_system.get_status(selected_technology)) if not selected_technology.is_empty() else "Choose a research project."
-		technology_status_label.text = "%s\n%s\n%s\n%s" % [technology_system.get_summary(), technology_system.get_title(selected_technology), technology_system.get_details(selected_technology), selected_status]
+		technology_status_label.text = "📚 %s\n%s\n%s" % [technology_system.get_title(selected_technology), technology_system.get_details(selected_technology), selected_status]
 	if population_label != null:
 		var housing := _get_housing_capacity()
-		population_label.text = "SETTLEMENT  •  %d / %d residents\nWorkers: %d / %d jobs filled  •  Unemployed: %d\nFood demand: %d per 5 sec  •  Growth: %s" % [population, housing, employed_workers, available_jobs, maxi(0, population - employed_workers), int(ceil(float(population) / 10.0)), "ready" if population < housing and resources.food >= 20 else "needs housing / food"]
+		population_label.text = "👥 %d/%d   🧑‍🌾 %d/%d   🍖 %d/5s" % [population, housing, employed_workers, available_jobs, int(ceil(float(population) / 10.0))]
 	if army_label != null:
-		army_label.text = "Garrison: %d / 32 soldiers   •   Upkeep: %d Food / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
+		army_label.text = "⚔ %d/32   🍖 %d/5s" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
-		combat_label.text = "Wave %d • Core: %d HP" % [wave_number, core_health]
+		combat_label.text = "🌑 WAVE %d   🏰 %d HP" % [wave_number, core_health]
 	if gate_health_label != null:
 		gate_health_label.text = "Main gate: %d / %d HP" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
 	if wall_health_label != null:
