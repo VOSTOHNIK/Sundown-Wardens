@@ -2767,7 +2767,7 @@ func _process(delta: float) -> void:
 	elapsed += game_delta
 	population_growth_timer += game_delta
 	settlement_event_timer += game_delta
-	var growth_interval: float = 30.0 / float(technology_system.multiplier("growth"))
+	var growth_interval: float = 30.0 / maxf(0.25, float(technology_system.multiplier("growth")) * world_climate.get_modifier("growth") * settlement_council.get_growth_modifier() * settlement_council.get_population_bonus())
 	if population_growth_timer >= growth_interval:
 		population_growth_timer -= growth_interval
 		_try_population_growth()
@@ -3411,13 +3411,19 @@ func _produce_resources() -> void:
 				"farm": food_rate += amount * 3.0 * staffing
 				"iron_mine": iron_rate += amount * staffing
 				"market": gold_rate += amount * staffing
+	wood_rate *= world_climate.get_modifier("wood") * settlement_council.get_resource_modifier("wood")
+	stone_rate *= world_climate.get_modifier("stone") * settlement_council.get_resource_modifier("stone")
+	food_rate *= world_climate.get_modifier("food") * settlement_council.get_resource_modifier("food")
+	iron_rate *= world_climate.get_modifier("iron") * settlement_council.get_resource_modifier("iron")
+	gold_rate *= world_climate.get_modifier("gold") * settlement_council.get_resource_modifier("gold") * settlement_council.get_trade_bonus()
 	resources.wood += int(round(wood_rate * relic_income_bonus * technology_system.multiplier("wood")))
 	resources.stone += int(round(stone_rate * relic_income_bonus * technology_system.multiplier("stone")))
 	resources.food += int(round(food_rate * relic_income_bonus * technology_system.multiplier("food")))
 	resources.iron += int(round(iron_rate * relic_income_bonus * technology_system.multiplier("iron")))
 	resources.gold += int(round(gold_rate * relic_income_bonus * technology_system.multiplier("gold")))
-	var army_upkeep: int = int(ceil(float(soldiers.size()) * 0.25 * float(technology_system.multiplier("food_upkeep"))))
-	var citizen_upkeep: int = int(ceil(float(population) / 10.0 * float(technology_system.multiplier("food_upkeep"))))
+	var food_upkeep_modifier := world_climate.get_modifier("upkeep") * settlement_council.get_upkeep_modifier() * settlement_council.get_food_efficiency()
+	var army_upkeep: int = int(ceil(float(soldiers.size()) * 0.25 * float(technology_system.multiplier("food_upkeep")) * food_upkeep_modifier))
+	var citizen_upkeep: int = int(ceil(float(population) / 10.0 * float(technology_system.multiplier("food_upkeep")) * food_upkeep_modifier))
 	var total_food_demand := army_upkeep + citizen_upkeep
 	if int(resources.food) >= total_food_demand:
 		resources.food -= total_food_demand
