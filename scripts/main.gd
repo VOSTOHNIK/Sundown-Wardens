@@ -168,6 +168,68 @@ func _create_world() -> void:
 	border.material_override = border_mat
 	add_child(border)
 
+	_add_world_dressing()
+
+func _add_world_dressing() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 734921
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.22, 0.13, 0.075)
+	var foliage := StandardMaterial3D.new()
+	foliage.albedo_color = Color(0.15, 0.27, 0.16)
+	var foliage_light := StandardMaterial3D.new()
+	foliage_light.albedo_color = Color(0.26, 0.34, 0.18)
+	var rock_mat := StandardMaterial3D.new()
+	rock_mat.albedo_color = Color(0.34, 0.34, 0.31)
+	for side in [-1.0, 1.0]:
+		for i in range(17):
+			var tree := Node3D.new()
+			var height := rng.randf_range(1.7, 2.5)
+			var trunk := MeshInstance3D.new()
+			var trunk_mesh := CylinderMesh.new()
+			trunk_mesh.top_radius = 0.15
+			trunk_mesh.bottom_radius = 0.25
+			trunk_mesh.height = height
+			trunk.mesh = trunk_mesh
+			trunk.position.y = height * 0.5
+			trunk.material_override = bark
+			tree.add_child(trunk)
+			for crown_index in range(3):
+				var crown := MeshInstance3D.new()
+				var crown_mesh := SphereMesh.new()
+				crown_mesh.radius = rng.randf_range(0.68, 0.95)
+				crown_mesh.height = crown_mesh.radius * 1.6
+				crown.mesh = crown_mesh
+				crown.position = Vector3(rng.randf_range(-0.3, 0.3), height * 0.72 + float(crown_index) * 0.38, rng.randf_range(-0.25, 0.25))
+				crown.material_override = foliage if crown_index != 1 else foliage_light
+				tree.add_child(crown)
+			tree.position = Vector3(side * rng.randf_range(27.0, 30.0), 0, -27.0 + float(i) * 3.35 + rng.randf_range(-0.7, 0.7))
+			tree.rotation.y = rng.randf_range(-PI, PI)
+			add_child(tree)
+		for i in range(14):
+			var rock := MeshInstance3D.new()
+			var rock_mesh := SphereMesh.new()
+			rock_mesh.radius = rng.randf_range(0.25, 0.65)
+			rock_mesh.height = rock_mesh.radius * rng.randf_range(0.55, 1.1)
+			rock.mesh = rock_mesh
+			rock.material_override = rock_mat
+			rock.position = Vector3(side * rng.randf_range(24.5, 30.0), rock_mesh.height * 0.3, rng.randf_range(-29.0, 29.0))
+			rock.rotation = Vector3(rng.randf_range(-0.25, 0.25), rng.randf_range(-PI, PI), rng.randf_range(-0.25, 0.25))
+			add_child(rock)
+	var deadwood := StandardMaterial3D.new()
+	deadwood.albedo_color = Color(0.20, 0.14, 0.10)
+	for i in range(10):
+		var log := MeshInstance3D.new()
+		var log_mesh := CylinderMesh.new()
+		log_mesh.top_radius = 0.08
+		log_mesh.bottom_radius = 0.12
+		log_mesh.height = rng.randf_range(1.2, 2.0)
+		log.mesh = log_mesh
+		log.material_override = deadwood
+		log.position = Vector3(rng.randf_range(5.0, 24.0), 0.16, rng.randf_range(-27.0, 27.0))
+		log.rotation = Vector3(PI * 0.5, rng.randf_range(-0.5, 0.5), 0)
+		add_child(log)
+
 func _add_terrain_zone(zone_size: Vector2, zone_position: Vector3, color: Color) -> void:
 	var zone := MeshInstance3D.new()
 	var zone_mesh := PlaneMesh.new()
@@ -200,6 +262,24 @@ func _create_wall_segment(grid_y: int, hp: float) -> void:
 	segment_material.albedo_color = Color(0.43, 0.20 + 0.23 * damage_ratio, 0.18 + 0.21 * damage_ratio)
 	segment.material_override = segment_material
 	add_child(segment)
+	var cap_mat := StandardMaterial3D.new()
+	cap_mat.albedo_color = Color(0.54, 0.53, 0.47)
+	for merlon_index in range(4):
+		var merlon := MeshInstance3D.new()
+		var merlon_mesh := BoxMesh.new()
+		merlon_mesh.size = Vector3(0.36, 0.42, 0.42)
+		merlon.mesh = merlon_mesh
+		merlon.position = Vector3(-0.62 + float(merlon_index) * 0.42, 1.42, 0)
+		merlon.material_override = cap_mat
+		segment.add_child(merlon)
+	for side in [-1.0, 1.0]:
+		var brace := MeshInstance3D.new()
+		var brace_mesh := BoxMesh.new()
+		brace_mesh.size = Vector3(0.20, 1.65, 0.24)
+		brace.mesh = brace_mesh
+		brace.position = Vector3(side * 0.73, -0.15, 0)
+		brace.material_override = cap_mat
+		segment.add_child(brace)
 	wall_segments[grid_y] = {"hp": hp, "node": segment}
 
 func _set_wall_segment_hp(grid_y: int, hp: float) -> void:
@@ -247,6 +327,27 @@ func _refresh_gate_visual() -> void:
 	right_door.position = Vector3(0.0, 1.08, 0.82)
 	right_door.material_override = gate_material
 	gate_node.add_child(right_door)
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color(0.13, 0.15, 0.16)
+	iron_mat.metallic = 0.72
+	for side in [-1.0, 1.0]:
+		for strap_y in [0.42, 1.08, 1.76]:
+			var strap := MeshInstance3D.new()
+			var strap_mesh := BoxMesh.new()
+			strap_mesh.size = Vector3(1.39, 0.07, 0.045)
+			strap.mesh = strap_mesh
+			strap.position = Vector3(0, strap_y, side * 1.61)
+			strap.material_override = iron_mat
+			gate_node.add_child(strap)
+	var crest := MeshInstance3D.new()
+	var crest_mesh := PrismMesh.new()
+	crest_mesh.size = Vector3(0.72, 0.55, 0.20)
+	crest.mesh = crest_mesh
+	crest.position = Vector3(0, 2.38, 0)
+	var crest_mat := StandardMaterial3D.new()
+	crest_mat.albedo_color = Color(0.64, 0.43, 0.16)
+	crest.material_override = crest_mat
+	gate_node.add_child(crest)
 	gate_node.position = _cell_center(Vector2i(WALL_GRID_X, GATE_GRID_Y))
 	add_child(gate_node)
 
@@ -1075,7 +1176,11 @@ func _update_soldiers(delta: float) -> void:
 				target_index = enemy_index
 		if target_index >= 0:
 			soldier_data.moving = false
-			soldier_data.attack_flash = 1.0
+			var facing_target: Node3D = enemies[target_index].node
+			var facing := facing_target.position - soldier_node.position
+			if facing.length_squared() > 0.001:
+				soldier_node.rotation.y = atan2(facing.x, facing.z)
+			soldier_data.attack_flash = maxf(float(soldier_data.get("attack_flash", 0.0)), 0.35)
 			var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
 			if cooldown <= 0.0:
 				var target_data: Dictionary = enemies[target_index]
@@ -1186,6 +1291,7 @@ func _spawn_enemy() -> void:
 		_:
 			body_scale = Vector3(0.72, 0.9, 0.48)
 	var monster_parts := _make_monster_model(enemy, color, body_scale, enemy_type)
+	_add_monster_armor_and_features(enemy, enemy_type, body_scale)
 
 	var hp_back := MeshInstance3D.new()
 	var back_mesh := BoxMesh.new()
@@ -1499,6 +1605,9 @@ func _update_enemies(delta: float) -> void:
 			enemy_data.path_index = path_index + 1
 			enemies[i] = enemy_data
 		else:
+			var travel_direction := Vector3(offset.x, 0.0, offset.z)
+			if travel_direction.length_squared() > 0.001:
+				enemy_node.rotation.y = atan2(travel_direction.x, travel_direction.z)
 			enemy_node.position += offset.normalized() * float(enemy_data.speed) * delta
 
 
@@ -1924,8 +2033,161 @@ func _make_building_visual(kind: String, level: int) -> Node3D:
 		pennant.material_override = pennant_mat
 		pennant.position = Vector3(0.0, -0.22, 0.18)
 		pennant_pivot.add_child(pennant)
-		root.set_meta("pennant", pennant_pivot)
+	
+	root.set_meta("pennant", pennant_pivot)
+	_add_building_details(root, kind, level)
 	return root
+
+
+func _building_detail(parent: Node3D, mesh: Mesh, position: Vector3, material: Material, rotation: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = position
+	part.rotation = rotation
+	part.material_override = material
+	parent.add_child(part)
+	return part
+
+
+func _add_building_details(root: Node3D, kind: String, level: int) -> void:
+	var timber := StandardMaterial3D.new()
+	timber.albedo_color = Color(0.22, 0.13, 0.075)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.48, 0.48, 0.43)
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.19, 0.22, 0.23)
+	metal.metallic = 0.62
+	var cloth := StandardMaterial3D.new()
+	cloth.albedo_color = Color(0.56, 0.23, 0.14)
+	match kind:
+		"watchtower", "archer_tower", "ballista_tower":
+			for side in [-1.0, 1.0]:
+				var support := BoxMesh.new()
+				support.size = Vector3(0.16, 1.85, 0.16)
+				_building_detail(root, support, Vector3(side * 0.50, 1.08, 0.50), timber)
+			var platform := BoxMesh.new()
+			platform.size = Vector3(1.28, 0.16, 1.28)
+			_building_detail(root, platform, Vector3(0, 2.12 + 0.25 * float(level - 1), 0), timber)
+			if kind == "ballista_tower":
+				var frame := BoxMesh.new()
+				frame.size = Vector3(0.95, 0.12, 0.16)
+				_building_detail(root, frame, Vector3(0, 2.65, 0.05), metal)
+				var arm := BoxMesh.new()
+				arm.size = Vector3(0.12, 0.12, 1.25)
+				_building_detail(root, arm, Vector3(0, 2.78, 0.05), timber)
+		"lumber_camp":
+			for side in [-1.0, 1.0]:
+				var beam := BoxMesh.new()
+				beam.size = Vector3(1.55, 0.13, 0.13)
+				_building_detail(root, beam, Vector3(0, 1.18, side * 0.48), timber)
+			for i in range(3):
+				var log_mesh := CylinderMesh.new()
+				log_mesh.top_radius = 0.12
+				log_mesh.bottom_radius = 0.12
+				log_mesh.height = 0.9
+				_building_detail(root, log_mesh, Vector3(-0.55 + float(i) * 0.22, 0.38, 0.68), timber, Vector3(PI * 0.5, 0, PI * 0.5))
+		"quarry", "iron_mine":
+			for i in range(4):
+				var ore_mesh := SphereMesh.new()
+				ore_mesh.radius = 0.22 + float(i % 2) * 0.08
+				ore_mesh.height = 0.28
+				_building_detail(root, ore_mesh, Vector3(-0.48 + float(i % 2) * 0.72, 0.45 + float(i % 3) * 0.12, -0.55 + float(i / 2) * 0.72), metal if kind == "iron_mine" else stone)
+			var entrance := BoxMesh.new()
+			entrance.size = Vector3(0.62, 0.72, 0.10)
+			_building_detail(root, entrance, Vector3(0, 0.48, 0.62), timber)
+		"farm":
+			var crop_mat := StandardMaterial3D.new()
+			crop_mat.albedo_color = Color(0.40, 0.48, 0.18)
+			for row in range(3):
+				for crop in range(4):
+					var stalk := CylinderMesh.new()
+					stalk.top_radius = 0.025
+					stalk.bottom_radius = 0.045
+					stalk.height = 0.45
+					_building_detail(root, stalk, Vector3(-0.50 + float(crop) * 0.32, 0.48, -0.48 + float(row) * 0.42), crop_mat)
+		"market":
+			for side in [-1.0, 1.0]:
+				var post_mesh := CylinderMesh.new()
+				post_mesh.top_radius = 0.055
+				post_mesh.bottom_radius = 0.07
+				post_mesh.height = 1.25
+				_building_detail(root, post_mesh, Vector3(side * 0.62, 0.85, 0.42), timber)
+			var awning := BoxMesh.new()
+			awning.size = Vector3(1.55, 0.12, 1.15)
+			_building_detail(root, awning, Vector3(0, 1.48, 0.15), cloth, Vector3(-0.12, 0, 0))
+			for i in range(3):
+				var crate := BoxMesh.new()
+				crate.size = Vector3(0.28, 0.28, 0.28)
+				_building_detail(root, crate, Vector3(-0.48 + float(i) * 0.46, 0.34, 0.78), timber)
+		"barracks":
+			var roof := PrismMesh.new()
+			roof.size = Vector3(1.95, 0.72, 1.65)
+			_building_detail(root, roof, Vector3(0, 1.82, 0), timber)
+			var chimney := BoxMesh.new()
+			chimney.size = Vector3(0.25, 0.75, 0.25)
+			_building_detail(root, chimney, Vector3(0.55, 1.75, -0.35), stone)
+		"wall":
+			for side in [-1.0, 1.0]:
+				var stake := BoxMesh.new()
+				stake.size = Vector3(0.12, 0.72, 0.12)
+				_building_detail(root, stake, Vector3(side * 0.65, 0.92, 0), timber)
+		"spike_trap":
+			for x in range(3):
+				for z in range(3):
+					var spike := PrismMesh.new()
+					spike.size = Vector3(0.18, 0.68, 0.18)
+					_building_detail(root, spike, Vector3(-0.48 + float(x) * 0.48, 0.47, -0.48 + float(z) * 0.48), metal)
+		"tar_pit":
+			var rim := TorusMesh.new()
+			rim.inner_radius = 0.54
+			rim.outer_radius = 0.72
+			_building_detail(root, rim, Vector3(0, 0.20, 0), timber, Vector3(PI * 0.5, 0, 0))
+
+
+func _add_monster_armor_and_features(root: Node3D, kind: String, body_scale: Vector3) -> void:
+	var bone := StandardMaterial3D.new()
+	bone.albedo_color = Color(0.70, 0.62, 0.43)
+	var armor := StandardMaterial3D.new()
+	armor.albedo_color = Color(0.20, 0.23, 0.24) if kind in ["armored", "siege_titan"] else Color(0.29, 0.19, 0.14)
+	armor.metallic = 0.42
+	match kind:
+		"runner":
+			for side in [-1.0, 1.0]:
+				var horn := PrismMesh.new()
+				horn.size = Vector3(0.18, 0.48, 0.18)
+				_building_detail(root, horn, Vector3(side * 0.22, body_scale.y * 2.12, -0.02), bone, Vector3(0, 0, side * -0.35))
+		"brute", "siege_titan":
+			for side in [-1.0, 1.0]:
+				var horn := PrismMesh.new()
+				horn.size = Vector3(0.34, 0.78, 0.28) if kind == "siege_titan" else Vector3(0.24, 0.52, 0.22)
+				_building_detail(root, horn, Vector3(side * body_scale.x * 0.34, body_scale.y * 1.92, 0), bone, Vector3(0, 0, side * -0.42))
+				var pauldron := SphereMesh.new()
+				pauldron.radius = body_scale.x * 0.30
+				pauldron.height = body_scale.x * 0.38
+				_building_detail(root, pauldron, Vector3(side * body_scale.x * 0.72, body_scale.y * 1.30, 0), armor)
+			var spine := BoxMesh.new()
+			spine.size = Vector3(0.18, body_scale.y * 0.85, 0.16)
+			_building_detail(root, spine, Vector3(0, body_scale.y * 1.20, -body_scale.z * 0.48), armor)
+		"armored":
+			for side in [-1.0, 1.0]:
+				var plate := BoxMesh.new()
+				plate.size = Vector3(0.38, 0.58, 0.18)
+				_building_detail(root, plate, Vector3(side * body_scale.x * 0.57, body_scale.y * 1.08, body_scale.z * 0.42), armor, Vector3(0, 0, side * 0.18))
+		"saboteur":
+			var hood := SphereMesh.new()
+			hood.radius = body_scale.x * 0.42
+			hood.height = body_scale.x * 0.62
+			_building_detail(root, hood, Vector3(0, body_scale.y * 1.98, -0.03), armor)
+		"banner":
+			var pole := CylinderMesh.new()
+			pole.top_radius = 0.035
+			pole.bottom_radius = 0.045
+			pole.height = body_scale.y * 2.5
+			_building_detail(root, pole, Vector3(-body_scale.x * 0.9, body_scale.y * 1.25, 0), bone)
+			var flag := BoxMesh.new()
+			flag.size = Vector3(0.10, 0.75, 0.58)
+			_building_detail(root, flag, Vector3(-body_scale.x * 0.9, body_scale.y * 2.1, 0.22), armor)
+
 
 func _select_at_mouse() -> void:
 	var hit = _get_mouse_ground_position()
