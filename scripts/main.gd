@@ -381,6 +381,8 @@ func _create_ui() -> void:
 		var unit_cost: Dictionary = UNIT_DATA[unit_key]
 		recruit_option.add_item("%s  •  %d Food / %d Iron / %d Gold" % [unit_cost.title, unit_cost.food, unit_cost.iron, unit_cost.gold])
 		recruit_option.set_item_metadata(recruit_option.item_count - 1, str(unit_key))
+	if recruit_option.item_count > 0:
+		recruit_option.select(0)
 	column.add_child(recruit_option)
 	var recruit_button := Button.new()
 	recruit_button.text = "Recruit selected unit"
@@ -532,8 +534,17 @@ func _on_build_option_selected(index: int) -> void:
 
 func _recruit_selected_unit() -> void:
 	if recruit_option == null or recruit_option.item_count == 0:
+		status_label.text = "No recruitable units are available."
 		return
-	_recruit_unit(str(recruit_option.get_item_metadata(recruit_option.selected)))
+	var unit_index := recruit_option.selected
+	if unit_index < 0 or unit_index >= recruit_option.item_count:
+		unit_index = 0
+		recruit_option.select(unit_index)
+	var unit_key = recruit_option.get_item_metadata(unit_index)
+	if unit_key == null or str(unit_key).is_empty():
+		status_label.text = "Select a unit type before recruiting."
+		return
+	_recruit_unit(str(unit_key))
 
 func _create_menu() -> void:
 	menu_layer = CanvasLayer.new()
@@ -1593,13 +1604,13 @@ func _is_cell_valid_for_type(cell: Vector2i, kind: String) -> bool:
 
 func _update_ghost() -> void:
 	var hit = _get_mouse_ground_position()
-	if hit == null:
+	if hit == null or placing_type.is_empty():
 		ghost.visible = false
 		return
 	var cell := _get_cell(hit)
 	ghost.visible = true
 	ghost.position = _cell_center(cell) + Vector3(0, 1.0, 0)
-	var valid := _is_cell_valid(cell) and _can_afford(placing_type)
+	var valid := _is_cell_valid_for_type(cell, placing_type) and _can_afford(placing_type)
 	ghost_material.albedo_color = Color(0.3, 0.9, 0.55, 0.42) if valid else Color(0.95, 0.25, 0.2, 0.42)
 
 func _can_afford(key: String) -> bool:
@@ -1613,6 +1624,9 @@ func _pay_cost(key: String) -> void:
 	resources.gold -= int(data.gold)
 
 func _place_building() -> void:
+	if placing_type.is_empty() or not BUILDINGS.has(placing_type):
+		status_label.text = "Choose a building from the construction list first."
+		return
 	var hit = _get_mouse_ground_position()
 	if hit == null: return
 	var cell := _get_cell(hit)
