@@ -1,6 +1,12 @@
-# Sundown Wardens — Prototype 0.9
+# Sundown Wardens — Prototype 1.0
 
 Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
+
+## New in 1.0 — Expanded Enemy Roster
+- Armored raiders appear from wave 4: they have substantially more health and move more slowly.
+- Saboteurs appear from wave 3: they move quickly and deal 2.5× damage to the targeted wall segment.
+- A Siege Titan appears as the first enemy of every fifth wave from wave 5 onward. It has a large health pool, moves slowly and deals 4× wall damage.
+- Existing raiders, runners and brutes remain in the roster.
 
 ## New in 0.9 — Wall Repairs
 - The HUD now includes a wall repair action. Each repair costs 8 wood and 12 stone and restores up to 120 HP to the most damaged wall segment, including rebuilding a destroyed segment.
@@ -36,7 +42,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 
 ## Validation
 - The GitHub project structure has been repaired on the `development` branch: the configured main scene and its script now exist at the paths referenced by `project.godot` and `main.tscn`.
-- Prototype 0.7 and 0.8 were confirmed running by the user in Godot 4.8. Prototype 0.9 adds wall repairs and needs a fresh runtime check.
+- Prototype 0.7 and 0.8 were confirmed running by the user in Godot 4.8. Prototype 0.9 added wall repairs; Prototype 1.0 expands the enemy roster and needs a fresh runtime check.
 
 ## Controls
 WASD/arrows move camera; mouse wheel zoom; click build button then ground to place; click structure to select; Upgrade selected; Sell selected; Esc pause/cancel. Speed x1–x5 controls simulation.
