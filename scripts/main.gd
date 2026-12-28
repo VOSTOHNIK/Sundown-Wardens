@@ -888,6 +888,11 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 			route_ids.append(Vector2i(start.x, y))
 		for x in range(start.x - 1, goal.x - 1, -1):
 			route_ids.append(Vector2i(x, breach_target_y))
+		var final_y_step := 1 if breach_target_y < GATE_GRID_Y else -1
+		var final_y := breach_target_y + final_y_step
+		while final_y != GATE_GRID_Y + final_y_step:
+			route_ids.append(Vector2i(goal.x, final_y))
+			final_y += final_y_step
 	generated_route.clear()
 	for id in route_ids:
 		generated_route.append(_cell_center(id))
