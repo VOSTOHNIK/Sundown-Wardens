@@ -1,5 +1,7 @@
 extends Node3D
 
+const TechnologySystem = preload("res://scripts/technology_system.gd")
+
 const GRID_SIZE := 32
 const CELL_SIZE := 2.0
 const WORLD_HALF := GRID_SIZE * CELL_SIZE * 0.5
@@ -115,6 +117,9 @@ var available_jobs := 0
 var population_growth_timer := 0.0
 var starvation_cycles := 0
 var population_label: Label
+var technology_system
+var technology_option: OptionButton
+var technology_status_label: Label
 var settlement_event_label: Label
 var settlement_event_button_a: Button
 var settlement_event_button_b: Button
@@ -139,6 +144,7 @@ const UNIT_DATA := {
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	technology_system = TechnologySystem.new()
 	_create_world()
 	_create_siege_wall()
 	_create_camera()
@@ -569,6 +575,26 @@ func _create_ui() -> void:
 	reward_button.pressed.connect(_claim_battle_reward)
 	column.add_child(reward_button)
 	column.add_child(HSeparator.new())
+	var research_heading := Label.new()
+	research_heading.text = "WARDEN ACADEMY • TECHNOLOGY"
+	research_heading.add_theme_font_size_override("font_size", 15)
+	column.add_child(research_heading)
+	technology_option = OptionButton.new()
+	technology_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for technology_id in technology_system.get_ids():
+		var technology_data: Dictionary = TechnologySystem.TECHNOLOGIES[technology_id]
+		technology_option.add_item("%s  •  %s" % [technology_data.title, technology_data.branch])
+		technology_option.set_item_metadata(technology_option.item_count - 1, technology_id)
+	column.add_child(technology_option)
+	var research_button := Button.new()
+	research_button.text = "Research selected technology"
+	research_button.pressed.connect(_research_selected_technology)
+	column.add_child(research_button)
+	technology_status_label = Label.new()
+	technology_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	technology_status_label.add_theme_font_size_override("font_size", 11)
+	column.add_child(technology_status_label)
+	column.add_child(HSeparator.new())
 	var siege_heading := Label.new()
 	siege_heading.text = "SIEGE COMMAND"
 	siege_heading.add_theme_font_size_override("font_size", 16)
@@ -636,6 +662,18 @@ func _create_ui() -> void:
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
 	layer.add_child(footer)
+
+
+func _research_selected_technology() -> void:
+	if technology_option == null or technology_option.item_count == 0:
+		return
+	var index := technology_option.selected
+	if index < 0 or index >= technology_option.item_count:
+		return
+	var technology_id := str(technology_option.get_item_metadata(index))
+	var result: Dictionary = technology_system.research(technology_id, resources)
+	status_label.text = str(result.message)
+	_update_ui()
 
 func _on_tower_priority_selected(index: int) -> void:
 	var priorities := ["closest", "strongest", "weakest", "fastest", "siege"]
@@ -880,6 +918,7 @@ func _menu_new_game() -> void:
 	breach_target_y = GATE_GRID_Y
 	_generate_random_route()
 	resources = {"wood": 120, "stone": 90, "gold": 35, "food": 45, "iron": 0}
+	technology_system.load_state([])
 	population = 8
 	employed_workers = 0
 	available_jobs = 0
@@ -1299,7 +1338,7 @@ func _update_soldiers(delta: float) -> void:
 			var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
 			if cooldown <= 0.0:
 				var target_data: Dictionary = enemies[target_index]
-				var damage := float(stats.damage) * relic_army_damage
+				var damage := float(stats.damage) * relic_army_damage * technology_system.multiplier("army_damage")
 				if str(soldier_data.type) == "crossbow" and str(target_data.type) in ["armored", "siege_titan", "brute"]:
 					damage *= 1.45
 				target_data.hp = float(target_data.hp) - damage
@@ -1831,7 +1870,7 @@ func _update_towers(delta: float) -> void:
 				nearest = distance
 				target_index = enemy_index
 		if target_index >= 0:
-			var damage := float(stats.damage) * relic_tower_damage * (1.0 + 0.25 * float(level - 1))
+			var damage := float(stats.damage) * relic_tower_damage * technology_system.multiplier("tower_damage") * (1.0 + 0.25 * float(level - 1))
 			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed))
 			tower_cooldowns[i] = float(stats.interval) * pow(0.92, float(level - 1))
 
@@ -1953,8 +1992,9 @@ func _process(delta: float) -> void:
 		if settlement_event_timer >= 75.0:
 			settlement_event_timer = 0.0
 			_trigger_settlement_event()
-	if population_growth_timer >= 30.0:
-		population_growth_timer -= 30.0
+	var growth_interval := 30.0 / technology_system.multiplier("growth")
+	if population_growth_timer >= growth_interval:
+		population_growth_timer -= growth_interval
 		_try_population_growth()
 	if elapsed >= 5.0:
 		elapsed = 0.0
@@ -2463,13 +2503,13 @@ func _produce_resources() -> void:
 				"farm": food_rate += amount * 3.0 * staffing
 				"iron_mine": iron_rate += amount * staffing
 				"market": gold_rate += amount * staffing
-	resources.wood += int(round(wood_rate * relic_income_bonus))
-	resources.stone += int(round(stone_rate * relic_income_bonus))
-	resources.food += int(round(food_rate * relic_income_bonus))
-	resources.iron += int(round(iron_rate * relic_income_bonus))
-	resources.gold += int(round(gold_rate * relic_income_bonus))
-	var army_upkeep := int(ceil(float(soldiers.size()) * 0.25))
-	var citizen_upkeep := int(ceil(float(population) / 10.0))
+	resources.wood += int(round(wood_rate * relic_income_bonus * technology_system.multiplier("wood")))
+	resources.stone += int(round(stone_rate * relic_income_bonus * technology_system.multiplier("stone")))
+	resources.food += int(round(food_rate * relic_income_bonus * technology_system.multiplier("food")))
+	resources.iron += int(round(iron_rate * relic_income_bonus * technology_system.multiplier("iron")))
+	resources.gold += int(round(gold_rate * relic_income_bonus * technology_system.multiplier("gold")))
+	var army_upkeep := int(ceil(float(soldiers.size()) * 0.25 * technology_system.multiplier("food_upkeep")))
+	var citizen_upkeep := int(ceil(float(population) / 10.0 * technology_system.multiplier("food_upkeep")))
 	var total_food_demand := army_upkeep + citizen_upkeep
 	if int(resources.food) >= total_food_demand:
 		resources.food -= total_food_demand
@@ -2602,7 +2642,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
+	var payload := {"researched_technologies": technology_system.save_state(), "population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -2636,7 +2676,8 @@ func _load_game() -> void:
 		if wall_y < loaded_wall_hp.size():
 			restored_hp = clampf(float(loaded_wall_hp[wall_y]), 0.0, WALL_SEGMENT_MAX_HP)
 		_set_wall_segment_hp(wall_y, restored_hp)
-	wave_number = int(parsed.get("wave_number", 0))
+\twave_number = int(parsed.get("wave_number", 0))
+\ttechnology_system.load_state(parsed.get("researched_technologies", []))
 	population = clampi(int(parsed.get("population", 8)), 0, 500)
 	population_growth_timer = clampf(float(parsed.get("population_growth_timer", 0.0)), 0.0, 30.0)
 	starvation_cycles = clampi(int(parsed.get("starvation_cycles", 0)), 0, 3)
@@ -2765,6 +2806,12 @@ func _update_ui() -> void:
 			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
 			objective_label.text = "WARDEN'S CHARTER  •  %d / %d\n%s\n%s  (%d / %d)" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), str(current_objective.description), campaign_objective_progress, int(current_objective.target)]
 	ui_label.text = "WOOD %d     STONE %d     GOLD %d     FOOD %d     IRON %d     |     BUILDINGS %d   ARMY %d   ENEMIES %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
+	if technology_status_label != null:
+		var selected_technology := ""
+		if technology_option != null and technology_option.selected >= 0 and technology_option.selected < technology_option.item_count:
+			selected_technology = str(technology_option.get_item_metadata(technology_option.selected))
+		var selected_status := technology_system.get_status(selected_technology) if not selected_technology.is_empty() else "Choose a research project."
+		technology_status_label.text = "%s\n%s\n%s" % [technology_system.get_summary(), technology_system.get_title(selected_technology), selected_status]
 	if population_label != null:
 		var housing := _get_housing_capacity()
 		population_label.text = "SETTLEMENT  •  %d / %d residents\nWorkers: %d / %d jobs filled  •  Unemployed: %d\nFood demand: %d per 5 sec  •  Growth: %s" % [population, housing, employed_workers, available_jobs, maxi(0, population - employed_workers), int(ceil(float(population) / 10.0)), "ready" if population < housing and resources.food >= 20 else "needs housing / food"]
