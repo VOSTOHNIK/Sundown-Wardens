@@ -21,6 +21,7 @@ var reserved: Dictionary = {"wood":0,"stone":0,"gold":0,"food":0,"iron":0}
 var capacity := 500
 var overflow_lost: Dictionary = {"wood":0,"stone":0,"gold":0,"food":0,"iron":0}
 var spoilage_total := 0
+var fractional_spoilage := 0.0
 var market_index: Dictionary = {}
 var market_history: Array[Dictionary] = []
 var active_contracts: Array[Dictionary] = []
@@ -238,8 +239,10 @@ func _apply_spoilage(delta: float, climate: RefCounted) -> void:
 	if trade_perks.has("preservation"):
 		rate *= 0.55
 	var food := int(inventory.get("food", 0))
-	var loss := mini(food, int(floor(float(food) * rate * delta)))
+	fractional_spoilage += float(food) * rate * delta
+	var loss := mini(food, int(floor(fractional_spoilage)))
 	if loss > 0:
+		fractional_spoilage -= float(loss)
 		inventory.food = food - loss
 		spoilage_total += loss
 		_record("loss", "food", loss, "spoilage")
@@ -520,6 +523,7 @@ func reset() -> void:
 	capacity = 500
 	overflow_lost = {"wood":0,"stone":0,"gold":0,"food":0,"iron":0}
 	spoilage_total = 0
+	fractional_spoilage = 0.0
 	active_contracts.clear()
 	completed_contracts.clear()
 	failed_contracts.clear()
@@ -541,7 +545,7 @@ func reset() -> void:
 	_initialize_routes()
 
 func save_state() -> Dictionary:
-	return {"inventory":inventory.duplicate(true),"reserved":reserved.duplicate(true),"capacity":capacity,"overflow_lost":overflow_lost.duplicate(true),"spoilage_total":spoilage_total,"market_index":market_index.duplicate(true),"market_history":market_history.duplicate(true),"active_contracts":active_contracts.duplicate(true),"completed_contracts":completed_contracts.duplicate(true),"failed_contracts":failed_contracts.duplicate(true),"caravans":caravans.duplicate(true),"route_status":route_status.duplicate(true),"route_reputation":route_reputation,"trade_xp":trade_xp,"trade_level":trade_level,"trade_perks":trade_perks.duplicate(),"simulation_time":simulation_time,"caravan_sequence":caravan_sequence,"contract_sequence":contract_sequence,"ledger":ledger.duplicate(true),"daily_imports":daily_imports.duplicate(true),"daily_exports":daily_exports.duplicate(true),"daily_gold_delta":daily_gold_delta,"day_marker":day_marker,"seed_value":seed_value,"rng_state":rng.state}
+	return {"inventory":inventory.duplicate(true),"reserved":reserved.duplicate(true),"capacity":capacity,"overflow_lost":overflow_lost.duplicate(true),"spoilage_total":spoilage_total,"fractional_spoilage":fractional_spoilage,"market_index":market_index.duplicate(true),"market_history":market_history.duplicate(true),"active_contracts":active_contracts.duplicate(true),"completed_contracts":completed_contracts.duplicate(true),"failed_contracts":failed_contracts.duplicate(true),"caravans":caravans.duplicate(true),"route_status":route_status.duplicate(true),"route_reputation":route_reputation,"trade_xp":trade_xp,"trade_level":trade_level,"trade_perks":trade_perks.duplicate(),"simulation_time":simulation_time,"caravan_sequence":caravan_sequence,"contract_sequence":contract_sequence,"ledger":ledger.duplicate(true),"daily_imports":daily_imports.duplicate(true),"daily_exports":daily_exports.duplicate(true),"daily_gold_delta":daily_gold_delta,"day_marker":day_marker,"seed_value":seed_value,"rng_state":rng.state}
 
 func load_state(data: Dictionary) -> void:
 	inventory = data.get("inventory", inventory).duplicate(true)
@@ -552,6 +556,7 @@ func load_state(data: Dictionary) -> void:
 	capacity = clampi(int(data.get("capacity", 500)), 100, 5000)
 	overflow_lost = data.get("overflow_lost", overflow_lost).duplicate(true)
 	spoilage_total = maxi(0, int(data.get("spoilage_total", 0)))
+	fractional_spoilage = clampf(float(data.get("fractional_spoilage", 0.0)), 0.0, 1.0)
 	market_index = data.get("market_index", market_index).duplicate(true)
 	for resource_id in RESOURCE_IDS:
 		market_index[resource_id] = clampf(float(market_index.get(resource_id, BASE_PRICES[resource_id])), float(BASE_PRICES[resource_id])*0.45, float(BASE_PRICES[resource_id])*2.8)
