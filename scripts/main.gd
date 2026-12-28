@@ -864,6 +864,7 @@ func _add_soldier(unit_type: String) -> void:
 	soldier_cooldowns[index] = randf_range(0.0, 0.4)
 
 func _clear_soldiers() -> void:
+	selected_soldiers.clear()
 	for soldier_data in soldiers:
 		var node: Node3D = soldier_data.node
 		if is_instance_valid(node) and node.is_inside_tree():
@@ -1747,7 +1748,11 @@ func _select_at_mouse() -> void:
 			nearest_distance = distance
 			nearest_soldier = i
 	if nearest_soldier >= 0:
-		selected_soldiers = [nearest_soldier]
+		if Input.is_key_pressed(KEY_SHIFT):
+			if not selected_soldiers.has(nearest_soldier):
+				selected_soldiers.append(nearest_soldier)
+		else:
+			selected_soldiers = [nearest_soldier]
 		selected_index = -1
 		_update_ui()
 		return
@@ -1881,6 +1886,9 @@ func _load_game() -> void:
 		_set_wall_segment_hp(wall_y, restored_hp)
 	wave_number = int(parsed.get("wave_number", 0))
 	tower_target_priority = str(parsed.get("tower_priority", "closest"))
+	if tower_priority_option != null:
+		var priority_index := ["closest", "strongest", "weakest", "fastest", "siege"].find(tower_target_priority)
+		tower_priority_option.select(maxi(0, priority_index))
 	relic_tower_damage = float(parsed.get("relic_tower_damage", 1.0))
 	relic_army_damage = float(parsed.get("relic_army_damage", 1.0))
 	relic_income_bonus = float(parsed.get("relic_income_bonus", 1.0))
@@ -1977,7 +1985,14 @@ func _update_ui() -> void:
 		castle_health_label.text = "Castle Keep: %d / 100 HP" % core_health
 	if army_order_label != null:
 		army_order_label.text = "Selected soldiers: %d  •  Right-click ground to move / attack-move." % selected_soldiers.size()
-	if selected_index >= 0 and selected_index < buildings.size():
+	if not selected_soldiers.is_empty():
+		var valid_selection := 0
+		for soldier_index in selected_soldiers:
+			if soldier_index >= 0 and soldier_index < soldiers.size():
+				valid_selection += 1
+		selection_label.text = "Selected army: %d soldiers" % valid_selection
+		building_info_label.text = "Right-click to move or attack-move. Hold Shift while clicking soldiers to add them to the selection.\nBattle relics: %s" % (", ".join(relic_names) if not relic_names.is_empty() else "none")
+	elif selected_index >= 0 and selected_index < buildings.size():
 		var entry: Dictionary = buildings[selected_index]
 		selection_label.text = "Selected: %s  •  Level %d/3" % [BUILDINGS[entry.type].title, entry.level]
 		if TOWER_STATS.has(str(entry.type)):
@@ -1990,6 +2005,6 @@ func _update_ui() -> void:
 		else:
 			building_info_label.text = "Production structure. Upgrade cost: %d wood / %d stone." % [20 * int(entry.level), 15 * int(entry.level)]
 	else:
-		selection_label.text = "No building selected"
-		building_info_label.text = "Select a tower to inspect damage, range, fire rate and DPS."
+		selection_label.text = "No building or army selected"
+		building_info_label.text = "Select a structure or soldier. Shift-click soldiers to form a group."
 	hint_label.text = "WASD / arrows: move • Wheel: zoom\nClick: place/select • Esc: cancel\nSelect a tower to view its stats. Towers fire visible projectiles."
