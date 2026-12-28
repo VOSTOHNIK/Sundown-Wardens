@@ -115,6 +115,11 @@ var available_jobs := 0
 var population_growth_timer := 0.0
 var starvation_cycles := 0
 var population_label: Label
+var settlement_event_label: Label
+var settlement_event_button_a: Button
+var settlement_event_button_b: Button
+var pending_settlement_event := ""
+var settlement_event_timer := 0.0
 const CAMPAIGN_OBJECTIVES := [
 	{"event": "economy_build", "title": "Establish the Supply Line", "description": "Construct 2 economic buildings.", "target": 2, "wood": 25, "stone": 15, "gold": 5},
 	{"event": "recruit", "title": "Raise the Garrison", "description": "Recruit 3 soldiers at the barracks.", "target": 3, "wood": 15, "food": 25, "gold": 12},
@@ -469,6 +474,23 @@ func _create_ui() -> void:
 	population_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	population_label.add_theme_font_size_override("font_size", 12)
 	column.add_child(population_label)
+	settlement_event_label = Label.new()
+	settlement_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settlement_event_label.add_theme_color_override("font_color", Color(0.91, 0.77, 0.48))
+	settlement_event_label.visible = false
+	column.add_child(settlement_event_label)
+	var event_choices := HBoxContainer.new()
+	column.add_child(event_choices)
+	settlement_event_button_a = Button.new()
+	settlement_event_button_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settlement_event_button_a.visible = false
+	settlement_event_button_a.pressed.connect(_resolve_settlement_event.bind(0))
+	event_choices.add_child(settlement_event_button_a)
+	settlement_event_button_b = Button.new()
+	settlement_event_button_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settlement_event_button_b.visible = false
+	settlement_event_button_b.pressed.connect(_resolve_settlement_event.bind(1))
+	event_choices.add_child(settlement_event_button_b)
 	objective_label = Label.new()
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.add_theme_font_size_override("font_size", 12)
@@ -863,6 +885,11 @@ func _menu_new_game() -> void:
 	available_jobs = 0
 	population_growth_timer = 0.0
 	starvation_cycles = 0
+	settlement_event_timer = 0.0
+	pending_settlement_event = ""
+	settlement_event_label.visible = false
+	settlement_event_button_a.visible = false
+	settlement_event_button_b.visible = false
 	core_health = 100
 	wave_number = 0
 	wave_active = false
@@ -1921,6 +1948,10 @@ func _process(delta: float) -> void:
 	_update_soldiers(game_delta)
 	elapsed += game_delta
 	population_growth_timer += game_delta
+	settlement_event_timer += game_delta
+	if settlement_event_timer >= 75.0 and pending_settlement_event.is_empty():
+		settlement_event_timer = 0.0
+		_trigger_settlement_event()
 	if population_growth_timer >= 30.0:
 		population_growth_timer -= 30.0
 		_try_population_growth()
@@ -2412,23 +2443,25 @@ func _produce_resources() -> void:
 	var workers_left := population
 	employed_workers = 0
 	available_jobs = 0
-	for entry in buildings:
-		var kind := str(entry.type)
-		var required_workers := _building_worker_demand(kind)
-		if required_workers <= 0:
-			continue
-		available_jobs += required_workers
-		var assigned := mini(workers_left, required_workers)
-		workers_left -= assigned
-		employed_workers += assigned
-		var staffing := float(assigned) / float(required_workers)
-		var amount := float(entry.level)
-		match kind:
-			"lumber_camp": wood_rate += amount * 2.0 * staffing
-			"quarry": stone_rate += amount * 2.0 * staffing
-			"farm": food_rate += amount * 3.0 * staffing
-			"iron_mine": iron_rate += amount * staffing
-			"market": gold_rate += amount * staffing
+	# Food production is staffed first, followed by basic materials and industry.
+	for priority_kind in ["farm", "lumber_camp", "quarry", "iron_mine", "market"]:
+		for entry in buildings:
+			var kind := str(entry.type)
+			if kind != priority_kind:
+				continue
+			var required_workers := _building_worker_demand(kind)
+			available_jobs += required_workers
+			var assigned := mini(workers_left, required_workers)
+			workers_left -= assigned
+			employed_workers += assigned
+			var staffing := float(assigned) / float(required_workers)
+			var amount := float(entry.level)
+			match kind:
+				"lumber_camp": wood_rate += amount * 2.0 * staffing
+				"quarry": stone_rate += amount * 2.0 * staffing
+				"farm": food_rate += amount * 3.0 * staffing
+				"iron_mine": iron_rate += amount * staffing
+				"market": gold_rate += amount * staffing
 	resources.wood += int(round(wood_rate * relic_income_bonus))
 	resources.stone += int(round(stone_rate * relic_income_bonus))
 	resources.food += int(round(food_rate * relic_income_bonus))
@@ -2449,6 +2482,85 @@ func _produce_resources() -> void:
 			status_label.text = "Starvation! One resident has left the settlement."
 	if wood_rate > 0.0 or stone_rate > 0.0 or food_rate > 0.0 or iron_rate > 0.0 or gold_rate > 0.0:
 		status_label.text = "Production / 5 sec: +%.1f wood, +%.1f stone, +%.1f food, +%.1f iron, +%.1f gold. Workers: %d / %d. Food upkeep: -%d." % [wood_rate, stone_rate, food_rate, iron_rate, gold_rate, employed_workers, available_jobs, total_food_demand]
+	_update_ui()
+
+
+func _trigger_settlement_event() -> void:
+	var event_ids := ["caravan", "refugees", "harvest", "mine"]
+	pending_settlement_event = event_ids[randi_range(0, event_ids.size() - 1)]
+	var event_data: Dictionary = {}
+	match pending_settlement_event:
+		"caravan":
+			event_data = {"title": "MERCHANT CARAVAN", "description": "A guarded caravan offers a quick exchange. Their wagons are loaded with useful supplies.", "a": "Buy supplies • 12 Gold", "b": "Sell timber • 10 Wood"}
+		"refugees":
+			event_data = {"title": "REFUGEES AT THE GATE", "description": "Families fleeing the wilds ask for shelter. They could strengthen the settlement, but need homes and food.", "a": "Offer shelter • 10 Food", "b": "Politely refuse"}
+		"harvest":
+			event_data = {"title": "ABUNDANT HARVEST", "description": "Favorable weather has blessed the surrounding fields. Decide how to use the surplus.", "a": "Store grain • +25 Food", "b": "Trade surplus • +5 Gold"}
+		"mine":
+			event_data = {"title": "COLLAPSE IN THE QUARRY", "description": "Workers report a dangerous collapse in the stone and ore tunnels. The site can be reinforced or carefully scavenged.", "a": "Reinforce • 10 Wood / 8 Stone", "b": "Scavenge • +8 Stone"}
+	settlement_event_label.text = "%s\n%s" % [str(event_data.title), str(event_data.description)]
+	settlement_event_button_a.text = str(event_data.a)
+	settlement_event_button_b.text = str(event_data.b)
+	settlement_event_label.visible = true
+	settlement_event_button_a.visible = true
+	settlement_event_button_b.visible = true
+	status_label.text = "A settlement event requires your decision."
+
+
+func _resolve_settlement_event(choice: int) -> void:
+	if pending_settlement_event.is_empty():
+		return
+	var event_id := pending_settlement_event
+	pending_settlement_event = ""
+	settlement_event_label.visible = false
+	settlement_event_button_a.visible = false
+	settlement_event_button_b.visible = false
+	match event_id:
+		"caravan":
+			if choice == 0:
+				if int(resources.gold) < 12:
+					status_label.text = "The caravan departs: you cannot afford its supply offer."
+				else:
+					resources.gold -= 12
+					resources.wood += 22
+					resources.stone += 14
+					status_label.text = "The caravan trade is complete. Supplies delivered."
+			else:
+				if int(resources.wood) < 10:
+					status_label.text = "You do not have enough timber to trade."
+				else:
+					resources.wood -= 10
+					resources.gold += 15
+					status_label.text = "The caravan bought your surplus timber."
+		"refugees":
+			if choice == 0:
+				if population + 3 > _get_housing_capacity() or int(resources.food) < 10:
+					status_label.text = "There is not enough housing or food to shelter the refugees."
+				else:
+					resources.food -= 10
+					population += 3
+					status_label.text = "Three refugees joined the settlement and its workforce."
+			else:
+				status_label.text = "The refugees continue toward safer lands."
+		"harvest":
+			if choice == 0:
+				resources.food += 25
+				status_label.text = "The harvest stores are full. Food reserves increased."
+			else:
+				resources.gold += 5
+				status_label.text = "The surplus harvest was traded for gold."
+		"mine":
+			if choice == 0:
+				if int(resources.wood) < 10 or int(resources.stone) < 8:
+					status_label.text = "Not enough materials to reinforce the damaged tunnels."
+				else:
+					resources.wood -= 10
+					resources.stone -= 8
+					resources.iron += 10
+					status_label.text = "The mine was reinforced. Ore production can continue."
+			else:
+				resources.stone += 8
+				status_label.text = "Scavengers recovered usable stone from the rubble."
 	_update_ui()
 
 
@@ -2486,7 +2598,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
+	var payload := {"population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -2524,6 +2636,12 @@ func _load_game() -> void:
 	population = clampi(int(parsed.get("population", 8)), 0, 500)
 	population_growth_timer = clampf(float(parsed.get("population_growth_timer", 0.0)), 0.0, 30.0)
 	starvation_cycles = clampi(int(parsed.get("starvation_cycles", 0)), 0, 3)
+	settlement_event_timer = clampf(float(parsed.get("settlement_event_timer", 0.0)), 0.0, 75.0)
+	pending_settlement_event = ""
+	if settlement_event_label != null:
+		settlement_event_label.visible = false
+		settlement_event_button_a.visible = false
+		settlement_event_button_b.visible = false
 	campaign_objective_index = clampi(int(parsed.get("campaign_objective_index", 0)), 0, CAMPAIGN_OBJECTIVES.size())
 	campaign_objective_progress = maxi(0, int(parsed.get("campaign_objective_progress", 0)))
 	if campaign_objective_index < CAMPAIGN_OBJECTIVES.size():
