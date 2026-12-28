@@ -683,10 +683,10 @@ func _create_ui() -> void:
 	var command_row := HBoxContainer.new()
 	command_row.add_theme_constant_override("separation", 4)
 	command_stack.add_child(command_row)
-	for speed_value in [1.0, 2.0, 3.0]:
+	for speed_value in [1.0, 2.0, 3.0, 5.0]:
 		var speed_button := Button.new()
 		speed_button.text = "×%d" % int(speed_value)
-		speed_button.custom_minimum_size = Vector2(32, 26)
+		speed_button.custom_minimum_size = Vector2(30, 26)
 		speed_button.tooltip_text = "Game speed ×%d" % int(speed_value)
 		speed_button.pressed.connect(_set_game_speed.bind(speed_value))
 		command_row.add_child(speed_button)
@@ -1239,7 +1239,7 @@ func _create_ui() -> void:
 	_update_council_panel()
 
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  ESC PAUSE  •  RIGHT-CLICK: ARMY ORDERS"
+	footer.text = "1–5: COMMAND TABS  •  F1: TOGGLE PANELS  •  WASD: CAMERA  •  RIGHT-CLICK: ORDERS"
 	footer.anchor_left = 0.285
 	footer.anchor_right = 0.985
 	footer.anchor_top = 1.0
@@ -3264,6 +3264,24 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F1:
+			_toggle_hud_panels()
+			return
+		if event.keycode == KEY_1:
+			_show_hud_tab("BUILD")
+			return
+		if event.keycode == KEY_2:
+			_show_hud_tab("ARMY")
+			return
+		if event.keycode == KEY_3:
+			_show_hud_tab("ACADEMY")
+			return
+		if event.keycode == KEY_4:
+			_show_hud_tab("SIEGE")
+			return
+		if event.keycode == KEY_5:
+			_show_hud_tab("COUNCIL")
+			return
 		if event.keycode == KEY_ESCAPE:
 			if not game_started:
 				return
@@ -4381,4 +4399,4 @@ func _update_ui() -> void:
 	else:
 		selection_label.text = "No building or army selected"
 		building_info_label.text = "Select a structure or soldier. Shift-click soldiers to form a group."
-	hint_label.text = "WASD / arrows: move • Wheel: zoom\nClick: place/select • Esc: cancel\nSelect a tower to view its stats. Towers fire visible projectiles."
+	hint_label.text = "WASD: camera  •  Wheel: zoom  •  1–5: tabs\nF1: hide/show panels  •  Right-click: orders"
