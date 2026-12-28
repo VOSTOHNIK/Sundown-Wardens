@@ -2007,6 +2007,14 @@ func _animate_enemies() -> void:
 			var banner_flag: Node3D = enemy_node.get_meta("banner_flag")
 			banner_flag.rotation.x = sin(enemy_animation_time * 3.2 + float(parts.phase)) * 0.18
 			banner_flag.rotation.z = cos(enemy_animation_time * 2.4 + float(parts.phase)) * 0.10
+		if enemy_node.has_meta("titan_core"):
+			var titan_core: Node3D = enemy_node.get_meta("titan_core")
+			var core_pulse := 1.0 + 0.12 * sin(enemy_animation_time * 4.0 + float(parts.phase))
+			titan_core.scale = Vector3.ONE * core_pulse
+		if enemy_node.has_meta("saboteur_charge"):
+			var saboteur_charge: Node3D = enemy_node.get_meta("saboteur_charge")
+			var charge_pulse := 1.0 + 0.20 * absf(sin(enemy_animation_time * 5.5 + float(parts.phase)))
+			saboteur_charge.scale = Vector3.ONE * charge_pulse
 		var bob := absf(cos(phase)) * 0.10
 		var torso: Node3D = parts.torso
 		var head: Node3D = parts.head
@@ -3035,7 +3043,8 @@ func _add_monster_armor_and_features(root: Node3D, kind: String, body_scale: Vec
 		core_mat.albedo_color = Color(0.95, 0.25, 0.08)
 		core_mat.emission_enabled = true
 		core_mat.emission = Color(0.75, 0.10, 0.025)
-		_building_detail(root, core, Vector3(0, body_scale.y * 1.20, body_scale.z * 0.73), core_mat)
+		var core_node := _building_detail(root, core, Vector3(0, body_scale.y * 1.20, body_scale.z * 0.73), core_mat)
+		root.set_meta("titan_core", core_node)
 	elif kind == "armored":
 		var shield := BoxMesh.new()
 		shield.size = Vector3(0.58, 0.82, 0.16)
@@ -3054,7 +3063,8 @@ func _add_monster_armor_and_features(root: Node3D, kind: String, body_scale: Vec
 		charge_mat.albedo_color = Color(1.0, 0.32, 0.08)
 		charge_mat.emission_enabled = true
 		charge_mat.emission = Color(0.75, 0.12, 0.02)
-		_building_detail(root, charge, Vector3(-body_scale.x * 0.72, body_scale.y * 0.82, -body_scale.z * 0.70), charge_mat)
+		var charge_node := _building_detail(root, charge, Vector3(-body_scale.x * 0.72, body_scale.y * 0.82, -body_scale.z * 0.70), charge_mat)
+		root.set_meta("saboteur_charge", charge_node)
 	elif kind == "runner":
 		for side in [-1.0, 1.0]:
 			var shin_guard := BoxMesh.new()
