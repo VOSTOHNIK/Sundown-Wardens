@@ -495,19 +495,20 @@ func _create_ui() -> void:
 	ui_label.add_theme_font_size_override("font_size", 15)
 	resource_margin.add_child(ui_label)
 	var dock := PanelContainer.new()
-	dock.anchor_left = 0.5
-	dock.anchor_right = 0.5
+	dock.anchor_left = 0.02
+	dock.anchor_right = 0.98
 	dock.anchor_top = 1.0
 	dock.anchor_bottom = 1.0
-	dock.offset_left = -520
-	dock.offset_right = 520
-	dock.offset_top = -330
-	dock.offset_bottom = -12
-	dock.custom_minimum_size = Vector2(1040, 0)
+	dock.offset_left = 0
+	dock.offset_right = 0
+	dock.offset_top = -224
+	dock.offset_bottom = -10
+	dock.custom_minimum_size = Vector2(0, 0)
 	ui_root.add_child(dock)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(1010, 290)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(0, 194)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dock.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
@@ -547,7 +548,7 @@ func _create_ui() -> void:
 	build_option.visible = false
 	column.add_child(build_option)
 	build_card_grid = GridContainer.new()
-	build_card_grid.columns = 4
+	build_card_grid.columns = 7
 	build_card_grid.add_theme_constant_override("h_separation", 8)
 	build_card_grid.add_theme_constant_override("v_separation", 8)
 	column.add_child(build_card_grid)
@@ -850,14 +851,15 @@ func _on_build_category_selected(index: int) -> void:
 		build_option.add_item("%s  •  %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold])
 		build_option.set_item_metadata(option_index, key)
 		var card := Button.new()
-		card.custom_minimum_size = Vector2(92, 92)
+		card.custom_minimum_size = Vector2(112, 108)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.clip_text = true
 		card.text = "%s\n%s\n🪵%d  🪨%d  🪙%d" % [str(icon_map.get(key, "◆")), title, data.wood, data.stone, data.gold]
+		card.add_theme_font_size_override("font_size", 13)
 		card.add_theme_font_size_override("font_size", 14)
 		card.add_theme_color_override("font_color", Color(0.91, 0.87, 0.74))
 		card.tooltip_text = "%s\nCost: %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold]
-		card.pressed.connect(_on_build_option_selected.bind(option_index))
+		card.pressed.connect(_on_build_card_pressed.bind(key))
 		build_card_grid.add_child(card)
 		build_buttons[key] = card
 	if build_option.item_count > 0:
@@ -868,6 +870,16 @@ func _on_build_category_selected(index: int) -> void:
 		placing_type = ""
 		if is_instance_valid(ghost):
 			ghost.visible = false
+
+
+func _on_build_card_pressed(building_key: String) -> void:
+	if not BUILDINGS.has(building_key):
+		return
+	for option_index in range(build_option.item_count):
+		if str(build_option.get_item_metadata(option_index)) == building_key:
+			build_option.select(option_index)
+			break
+	_select_building(building_key)
 
 func _on_build_option_selected(index: int) -> void:
 	if index < 0 or index >= build_option.item_count:
@@ -2158,6 +2170,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_show_menu("PAUSED", true)
 			return
 	if event is InputEventMouseButton and event.pressed:
+		var hovered_control := get_viewport().gui_get_hovered_control()
+		if hovered_control != null:
+			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			camera_distance = clampf(camera_distance - 2.0, MIN_ZOOM, MAX_ZOOM)
 			_update_camera()
@@ -2172,8 +2187,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			_issue_army_order()
 
-func _select_building(key: String) -> void:
+	func _select_building(key: String) -> void:
+	if not BUILDINGS.has(key):
+		return
 	placing_type = key
+	status_label.text = "Selected: %s — click a free highlighted tile to place." % str(BUILDINGS[key].title)
 	_update_ui()
 	_update_ghost()
 
