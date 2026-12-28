@@ -372,7 +372,7 @@ func get_weather_time_left() -> float:
 
 func get_weather_intensity() -> float:
 	var weather := get_weather()
-	return maxf(float(weather.get("rain", 0.0)), float(weather.get("wind", 0.0)), float(weather.get("fog", 0.0)))
+	return maxf(maxf(float(weather.get("rain", 0.0)), float(weather.get("wind", 0.0))), float(weather.get("fog", 0.0)))
 
 func get_climate_report() -> Dictionary:
 	return {
