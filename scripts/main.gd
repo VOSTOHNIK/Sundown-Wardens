@@ -327,7 +327,7 @@ func _create_ui() -> void:
 	speed_row.add_child(speed_label)
 
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 0.6"
+	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 0.7"
 	footer.position = Vector2(16, 872)
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
@@ -804,7 +804,11 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 				route_ids.append(id)
 			break
 	if route_ids.is_empty():
-		for y in range(start.y, GATE_GRID_Y + 1 if start.y <= GATE_GRID_Y else GATE_GRID_Y - 1, 1 if start.y <= GATE_GRID_Y else -1):
+		var y_step: int = 1
+		if start.y > GATE_GRID_Y:
+			y_step = -1
+		var y_stop: int = GATE_GRID_Y + y_step
+		for y in range(start.y, y_stop, y_step):
 			route_ids.append(Vector2i(start.x, y))
 		for x in range(start.x - 1, goal.x - 1, -1):
 			route_ids.append(Vector2i(x, GATE_GRID_Y))
