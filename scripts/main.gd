@@ -1168,6 +1168,7 @@ func _sell_trade_wood() -> void:
 		return
 	var result: Dictionary = regional_trade.sell_to_market("wood", 10, resources)
 	status_label.text = str(result.get("message", "Trade unavailable."))
+	resources.wood = regional_trade.get_wood_stock()
 	regional_trade.sync_inventory(resources)
 	_update_ui()
 
@@ -2864,6 +2865,7 @@ func _process(delta: float) -> void:
 	_update_climate_visuals(delta)
 	var council_snapshot := {"food":int(resources.food), "iron":int(resources.iron), "wave":wave_number, "population":population, "housing":_get_housing_capacity(), "pending_event":pending_settlement_event}
 	var council_result: Dictionary = settlement_council.advance(game_delta, world_climate, council_snapshot)
+	regional_trade.calculate_storage(buildings)
 	var trade_result: Dictionary = regional_trade.update(game_delta, world_climate.day, resources, world_climate, settlement_council)
 	resources = regional_trade.export_inventory()
 	if not trade_result.caravan_arrived.is_empty():
