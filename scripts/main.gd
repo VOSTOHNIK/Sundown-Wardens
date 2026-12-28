@@ -1338,7 +1338,7 @@ func _update_soldiers(delta: float) -> void:
 			var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
 			if cooldown <= 0.0:
 				var target_data: Dictionary = enemies[target_index]
-				var damage := float(stats.damage) * relic_army_damage * technology_system.multiplier("army_damage")
+				var damage: float = float(stats.damage) * relic_army_damage * technology_system.multiplier("army_damage")
 				if str(soldier_data.type) == "crossbow" and str(target_data.type) in ["armored", "siege_titan", "brute"]:
 					damage *= 1.45
 				target_data.hp = float(target_data.hp) - damage
@@ -1877,7 +1877,7 @@ func _update_towers(delta: float) -> void:
 				nearest = distance
 				target_index = enemy_index
 		if target_index >= 0:
-			var damage := float(stats.damage) * relic_tower_damage * technology_system.multiplier("tower_damage") * (1.0 + 0.25 * float(level - 1))
+			var damage: float = float(stats.damage) * relic_tower_damage * technology_system.multiplier("tower_damage") * (1.0 + 0.25 * float(level - 1))
 			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed))
 			tower_cooldowns[i] = float(stats.interval) * pow(0.92, float(level - 1))
 
@@ -1999,7 +1999,7 @@ func _process(delta: float) -> void:
 		if settlement_event_timer >= 75.0:
 			settlement_event_timer = 0.0
 			_trigger_settlement_event()
-	var growth_interval := 30.0 / technology_system.multiplier("growth")
+	var growth_interval: float = 30.0 / technology_system.multiplier("growth")
 	if population_growth_timer >= growth_interval:
 		population_growth_timer -= growth_interval
 		_try_population_growth()
@@ -2817,7 +2817,7 @@ func _update_ui() -> void:
 		var selected_technology := ""
 		if technology_option != null and technology_option.selected >= 0 and technology_option.selected < technology_option.item_count:
 			selected_technology = str(technology_option.get_item_metadata(technology_option.selected))
-		var selected_status := technology_system.get_status(selected_technology) if not selected_technology.is_empty() else "Choose a research project."
+		var selected_status: String = technology_system.get_status(selected_technology) if not selected_technology.is_empty() else "Choose a research project."
 		technology_status_label.text = "%s\n%s\n%s\n%s" % [technology_system.get_summary(), technology_system.get_title(selected_technology), technology_system.get_details(selected_technology), selected_status]
 	if population_label != null:
 		var housing := _get_housing_capacity()
