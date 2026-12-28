@@ -788,7 +788,6 @@ func _create_ui() -> void:
 	recruit_card_grid.add_theme_constant_override("h_separation", 7)
 	recruit_card_grid.add_theme_constant_override("v_separation", 5)
 	hud_army_panel.add_child(recruit_card_grid)
-	var unit_icons := {"swordsman":"⚔", "archer":"🏹", "spearman":"🔱", "knight":"🛡", "crossbow":"弩", "guardian":"♜"}
 	for unit_key in UNIT_DATA.keys():
 		var unit_cost: Dictionary = UNIT_DATA[unit_key]
 		recruit_option.add_item(str(unit_cost.title), recruit_option.item_count)
@@ -799,6 +798,7 @@ func _create_ui() -> void:
 		unit_card.text = "%s\n🍖%d  ⚙%d  🪙%d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
 		unit_card.icon = load("res://assets/ui/units/%s.svg" % str(unit_key))
 		unit_card.expand_icon = true
+		unit_card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
 		unit_card.add_theme_font_size_override("font_size", 12)
 		unit_card.pressed.connect(_on_recruit_card_pressed.bind(recruit_option.item_count - 1))
@@ -991,11 +991,6 @@ func _on_build_category_selected(index: int) -> void:
 	for child in build_card_grid.get_children():
 		child.queue_free()
 	build_buttons.clear()
-	var icon_map := {
-		"watchtower": "♜", "archer_tower": "➶", "ballista_tower": "⚒", "wall": "▤",
-		"lumber_camp": "♣", "quarry": "◆", "farm": "✦", "iron_mine": "⛏",
-		"market": "⚖", "cottage": "⌂", "barracks": "⚔", "spike_trap": "✥", "tar_pit": "◉"
-	}
 	for item in categories[index]:
 		var key: String = item[0]
 		var title: String = item[1]
@@ -1010,6 +1005,7 @@ func _on_build_category_selected(index: int) -> void:
 		card.text = "%s\n🪵%d  🪨%d  🪙%d" % [title, data.wood, data.stone, data.gold]
 		card.icon = load("res://assets/ui/buildings/%s.svg" % key)
 		card.expand_icon = true
+		card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		card.add_theme_font_size_override("font_size", 12)
 		card.add_theme_color_override("font_color", Color(0.91, 0.87, 0.74))
 		card.tooltip_text = "%s\nCost: %d Wood / %d Stone / %d Gold" % [title, data.wood, data.stone, data.gold]
