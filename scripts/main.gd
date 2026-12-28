@@ -730,6 +730,11 @@ func _create_ui() -> void:
 	trade_contract_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	trade_contract_button.pressed.connect(_accept_trade_contract)
 	trade_actions.add_child(trade_contract_button)
+	var caravan_button := Button.new()
+	caravan_button.text = "SEND CARAVAN"
+	caravan_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caravan_button.pressed.connect(_dispatch_trade_caravan)
+	trade_actions.add_child(caravan_button)
 	settlement_event_label = Label.new()
 	settlement_event_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settlement_event_label.add_theme_color_override("font_color", Color(0.91, 0.77, 0.48))
@@ -1164,6 +1169,20 @@ func _update_council_panel() -> void:
 		perk_button.text = "%s\n%s" % [settlement_council.get_perk_title(str(perk_id)), perk_status]
 		perk_button.disabled = settlement_council.has_perk(str(perk_id)) or settlement_council.council_level < settlement_council.get_perk_required_level(str(perk_id))
 		perk_button.tooltip_text = settlement_council.get_perk_description(str(perk_id)) + "\n" + perk_status
+
+func _dispatch_trade_caravan() -> void:
+	if regional_trade == null:
+		return
+	regional_trade.sync_inventory(resources)
+	var route_name := regional_trade.get_best_trade_route()
+	if route_name.is_empty():
+		status_label.text = "No safe trade route is open."
+		return
+	var result: Dictionary = regional_trade.dispatch_caravan(route_name, "wood", 10, 8)
+	status_label.text = str(result.get("message", "Caravan dispatch failed."))
+	resources.wood = regional_trade.get_wood_stock()
+	regional_trade.sync_inventory(resources)
+	_update_ui()
 
 func _sell_trade_wood() -> void:
 	if regional_trade == null:
