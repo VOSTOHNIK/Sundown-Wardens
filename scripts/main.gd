@@ -417,7 +417,7 @@ func _create_lighting() -> void:
 	world_env.environment = environment
 	add_child(world_env)
 
-func _apply_strategy_ui_theme(layer: CanvasLayer) -> void:
+func _apply_strategy_ui_theme(root: Control) -> void:
 	var theme := Theme.new()
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.075, 0.085, 0.078, 0.96)
@@ -458,7 +458,7 @@ func _apply_strategy_ui_theme(layer: CanvasLayer) -> void:
 	theme.set_color("font_color", "OptionButton", Color(0.91, 0.87, 0.74))
 	theme.set_font_size("font_size", "Button", 13)
 	theme.set_font_size("font_size", "OptionButton", 13)
-	layer.theme = theme
+	root.theme = theme
 
 
 func _create_ui() -> void:
@@ -466,7 +466,10 @@ func _create_ui() -> void:
 	hud_layer = layer
 	layer.layer = 5
 	add_child(layer)
-	_apply_strategy_ui_theme(layer)
+	var ui_root := Control.new()
+	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(ui_root)
+	_apply_strategy_ui_theme(ui_root)
 	var resource_panel := PanelContainer.new()
 	resource_panel.anchor_left = 0.5
 	resource_panel.anchor_right = 0.5
@@ -474,7 +477,7 @@ func _create_ui() -> void:
 	resource_panel.offset_right = 520
 	resource_panel.offset_top = 10
 	resource_panel.offset_bottom = 72
-	layer.add_child(resource_panel)
+	ui_root.add_child(resource_panel)
 	var resource_margin := MarginContainer.new()
 	resource_margin.add_theme_constant_override("margin_left", 12)
 	resource_margin.add_theme_constant_override("margin_right", 12)
@@ -495,7 +498,7 @@ func _create_ui() -> void:
 	dock.offset_top = -330
 	dock.offset_bottom = -12
 	dock.custom_minimum_size = Vector2(1040, 0)
-	layer.add_child(dock)
+	ui_root.add_child(dock)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(1010, 290)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -713,7 +716,7 @@ func _create_ui() -> void:
 	footer.offset_bottom = -8
 	footer.add_theme_font_size_override("font_size", 11)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
-	layer.add_child(footer)
+	ui_root.add_child(footer)
 
 
 func _research_selected_technology() -> void:
