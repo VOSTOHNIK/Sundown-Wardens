@@ -588,24 +588,24 @@ func _create_ui() -> void:
 	top_bar.anchor_left = 0.015
 	top_bar.anchor_right = 0.985
 	top_bar.offset_top = 10
-	top_bar.offset_bottom = 76
+	top_bar.offset_bottom = 62
 	ui_root.add_child(top_bar)
 	var top_margin := MarginContainer.new()
-	top_margin.add_theme_constant_override("margin_left", 16)
-	top_margin.add_theme_constant_override("margin_right", 12)
-	top_margin.add_theme_constant_override("margin_top", 6)
-	top_margin.add_theme_constant_override("margin_bottom", 6)
+	top_margin.add_theme_constant_override("margin_left", 10)
+	top_margin.add_theme_constant_override("margin_right", 8)
+	top_margin.add_theme_constant_override("margin_top", 4)
+	top_margin.add_theme_constant_override("margin_bottom", 4)
 	top_bar.add_child(top_margin)
 	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 14)
+	top_row.add_theme_constant_override("separation", 8)
 	top_margin.add_child(top_row)
 	var title_stack := VBoxContainer.new()
-	title_stack.custom_minimum_size = Vector2(178, 0)
+	title_stack.custom_minimum_size = Vector2(142, 0)
 	title_stack.add_theme_constant_override("separation", 0)
 	top_row.add_child(title_stack)
 	var game_title := Label.new()
 	game_title.text = "SUNDOWN WARDENS"
-	game_title.add_theme_font_size_override("font_size", 17)
+	game_title.add_theme_font_size_override("font_size", 14)
 	game_title.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
 	title_stack.add_child(game_title)
 	var game_subtitle := Label.new()
@@ -624,11 +624,11 @@ func _create_ui() -> void:
 	ui_label.visible = false
 	var resource_strip := HBoxContainer.new()
 	resource_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	resource_strip.add_theme_constant_override("separation", 6)
+	resource_strip.add_theme_constant_override("separation", 4)
 	top_row.add_child(resource_strip)
 	for resource_spec in [["wood", "🪵", "WOOD"], ["stone", "🪨", "STONE"], ["gold", "🪙", "GOLD"], ["food", "🍖", "FOOD"], ["iron", "⚙", "IRON"]]:
 		var resource_card := PanelContainer.new()
-		resource_card.custom_minimum_size = Vector2(76, 48)
+		resource_card.custom_minimum_size = Vector2(62, 40)
 		resource_strip.add_child(resource_card)
 		var resource_stack := VBoxContainer.new()
 		resource_stack.add_theme_constant_override("separation", 0)
@@ -638,7 +638,7 @@ func _create_ui() -> void:
 		resource_stack.add_child(resource_caption)
 		var resource_icon := TextureRect.new()
 		resource_icon.texture = load("res://assets/ui/resources/%s.svg" % str(resource_spec[0]))
-		resource_icon.custom_minimum_size = Vector2(17, 17)
+		resource_icon.custom_minimum_size = Vector2(14, 14)
 		resource_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		resource_caption.add_child(resource_icon)
 		var resource_name_label := Label.new()
@@ -648,7 +648,7 @@ func _create_ui() -> void:
 		resource_caption.add_child(resource_name_label)
 		var resource_value := Label.new()
 		resource_value.text = "0"
-		resource_value.add_theme_font_size_override("font_size", 16)
+		resource_value.add_theme_font_size_override("font_size", 13)
 		resource_value.add_theme_color_override("font_color", Color(0.96, 0.88, 0.68))
 		resource_stack.add_child(resource_value)
 		resource_value_labels.append(resource_value)
@@ -657,7 +657,7 @@ func _create_ui() -> void:
 	top_row.add_child(command_stack)
 	combat_label = Label.new()
 	combat_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	combat_label.add_theme_font_size_override("font_size", 12)
+	combat_label.add_theme_font_size_override("font_size", 10)
 	combat_label.add_theme_color_override("font_color", Color(0.91, 0.69, 0.42))
 	command_stack.add_child(combat_label)
 	var command_row := HBoxContainer.new()
@@ -666,7 +666,7 @@ func _create_ui() -> void:
 	for speed_value in [1.0, 2.0, 3.0]:
 		var speed_button := Button.new()
 		speed_button.text = "×%d" % int(speed_value)
-		speed_button.custom_minimum_size = Vector2(38, 30)
+		speed_button.custom_minimum_size = Vector2(32, 26)
 		speed_button.tooltip_text = "Game speed ×%d" % int(speed_value)
 		speed_button.pressed.connect(_set_game_speed.bind(speed_value))
 		command_row.add_child(speed_button)
@@ -677,19 +677,19 @@ func _create_ui() -> void:
 	command_row.add_child(speed_label)
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
-	pause_button.custom_minimum_size = Vector2(38, 30)
+	pause_button.custom_minimum_size = Vector2(32, 26)
 	pause_button.tooltip_text = "Pause / main menu (Esc)"
 	pause_button.pressed.connect(_show_menu.bind("PAUSED", true))
 	command_row.add_child(pause_button)
 	var save_button := Button.new()
 	save_button.text = "↧"
-	save_button.custom_minimum_size = Vector2(34, 30)
+	save_button.custom_minimum_size = Vector2(30, 26)
 	save_button.tooltip_text = "Save settlement"
 	save_button.pressed.connect(_save_game)
 	command_row.add_child(save_button)
 	var load_button := Button.new()
 	load_button.text = "↥"
-	load_button.custom_minimum_size = Vector2(34, 30)
+	load_button.custom_minimum_size = Vector2(30, 26)
 	load_button.tooltip_text = "Load settlement"
 	load_button.pressed.connect(_load_game)
 	command_row.add_child(load_button)
@@ -697,11 +697,11 @@ func _create_ui() -> void:
 	# LEFT COMMAND PANEL — separate pages prevent trade/events from burying selection data.
 	var side_panel := UiFrame.new()
 	side_panel.anchor_left = 0.015
-	side_panel.anchor_right = 0.385
-	side_panel.anchor_top = 0.5
+	side_panel.anchor_right = 0.265
+	side_panel.anchor_top = 0.53
 	side_panel.anchor_bottom = 1.0
-	side_panel.offset_top = -184
-	side_panel.offset_bottom = -246
+	side_panel.offset_top = 0
+	side_panel.offset_bottom = -174
 	side_panel.custom_minimum_size = Vector2(0, 0)
 	side_panel.clip_contents = true
 	ui_root.add_child(side_panel)
@@ -859,15 +859,15 @@ func _create_ui() -> void:
 	selection_actions.add_child(cancel_button)
 	# RIGHT INTELLIGENCE PANEL — LIVE SIEGE STATUS
 	var intel_panel := UiFrame.new()
-	intel_panel.anchor_left = 0.80
+	intel_panel.anchor_left = 0.795
 	intel_panel.anchor_right = 0.985
-	intel_panel.anchor_top = 0.145
-	intel_panel.anchor_bottom = 1.0
+	intel_panel.anchor_top = 0.155
+	intel_panel.anchor_bottom = 0.53
 	intel_panel.offset_top = 0
-	intel_panel.offset_bottom = -238
+	intel_panel.offset_bottom = 0
 	ui_root.add_child(intel_panel)
 	var intel_column := VBoxContainer.new()
-	intel_column.add_theme_constant_override("separation", 9)
+	intel_column.add_theme_constant_override("separation", 4)
 	intel_panel.add_child(intel_column)
 	var intel_heading := Label.new()
 	intel_heading.text = "⚑  SIEGE INTELLIGENCE"
@@ -879,7 +879,7 @@ func _create_ui() -> void:
 	intel_rule.color = Color(0.56, 0.40, 0.22, 0.95)
 	intel_column.add_child(intel_rule)
 	threat_summary_label = Label.new()
-	threat_summary_label.add_theme_font_size_override("font_size", 16)
+	threat_summary_label.add_theme_font_size_override("font_size", 13)
 	threat_summary_label.add_theme_color_override("font_color", Color(0.96, 0.79, 0.49))
 	threat_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intel_column.add_child(threat_summary_label)
@@ -917,33 +917,33 @@ func _create_ui() -> void:
 	intel_column.add_child(keep_health_bar)
 	threat_order_label = Label.new()
 	threat_order_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	threat_order_label.add_theme_font_size_override("font_size", 11)
+	threat_order_label.add_theme_font_size_override("font_size", 9)
 	threat_order_label.add_theme_color_override("font_color", Color(0.79, 0.81, 0.71))
 	intel_column.add_child(threat_order_label)
 	var intel_tip := Label.new()
-	intel_tip.text = "Prepare the garrison before the next assault. Repair breaches from SIEGE."
+	intel_tip.text = "Repairs and garrison orders: SIEGE tab."
 	intel_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	intel_tip.add_theme_font_size_override("font_size", 10)
+	intel_tip.add_theme_font_size_override("font_size", 9)
 	intel_tip.add_theme_color_override("font_color", Color(0.63, 0.68, 0.61))
 	intel_column.add_child(intel_tip)
 
 	# BOTTOM COMMAND DECK — BUILD / ARMY / RESEARCH / SIEGE
 	var dock := UiFrame.new()
-	dock.anchor_left = 0.30
+	dock.anchor_left = 0.285
 	dock.anchor_right = 0.985
 	dock.anchor_top = 1.0
 	dock.anchor_bottom = 1.0
-	dock.offset_top = -224
-	dock.offset_bottom = -10
+	dock.offset_top = -166
+	dock.offset_bottom = -8
 	ui_root.add_child(dock)
 	var dock_margin := MarginContainer.new()
-	dock_margin.add_theme_constant_override("margin_left", 10)
-	dock_margin.add_theme_constant_override("margin_right", 10)
-	dock_margin.add_theme_constant_override("margin_top", 7)
-	dock_margin.add_theme_constant_override("margin_bottom", 7)
+	dock_margin.add_theme_constant_override("margin_left", 8)
+	dock_margin.add_theme_constant_override("margin_right", 8)
+	dock_margin.add_theme_constant_override("margin_top", 5)
+	dock_margin.add_theme_constant_override("margin_bottom", 5)
 	dock.add_child(dock_margin)
 	var dock_column := VBoxContainer.new()
-	dock_column.add_theme_constant_override("separation", 7)
+	dock_column.add_theme_constant_override("separation", 4)
 	dock_margin.add_child(dock_column)
 	var main_tabs := HBoxContainer.new()
 	main_tabs.add_theme_constant_override("separation", 6)
@@ -952,7 +952,7 @@ func _create_ui() -> void:
 	for tab_spec in tab_specs:
 		var tab_button := Button.new()
 		tab_button.text = "%s   %s" % [tab_spec[1], tab_spec[0]]
-		tab_button.custom_minimum_size = Vector2(116, 34)
+		tab_button.custom_minimum_size = Vector2(94, 28)
 		tab_button.pressed.connect(_show_hud_tab.bind(str(tab_spec[0])))
 		main_tabs.add_child(tab_button)
 	var page_host := Control.new()
@@ -973,7 +973,7 @@ func _create_ui() -> void:
 		var category_button := Button.new()
 		category_button.text = category_names[category_index]
 		category_button.tooltip_text = category_tooltips[category_index]
-		category_button.custom_minimum_size = Vector2(116, 30)
+		category_button.custom_minimum_size = Vector2(102, 26)
 		category_button.pressed.connect(_on_build_category_selected.bind(category_index))
 		build_category_row.add_child(category_button)
 	build_category_option = OptionButton.new()
@@ -1212,12 +1212,12 @@ func _create_ui() -> void:
 
 	var footer := Label.new()
 	footer.text = "SUNDOWN WARDENS  •  ESC PAUSE  •  RIGHT-CLICK: ARMY ORDERS"
-	footer.anchor_left = 0.30
+	footer.anchor_left = 0.285
 	footer.anchor_right = 0.985
 	footer.anchor_top = 1.0
 	footer.anchor_bottom = 1.0
 	footer.offset_left = 2
-	footer.offset_top = -29
+	footer.offset_top = -23
 	footer.offset_bottom = -8
 	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	footer.add_theme_font_size_override("font_size", 9)
