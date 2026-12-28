@@ -1566,7 +1566,7 @@ func _recruit_unit(unit_type: String) -> void:
 	_record_objective_progress("recruit")
 	_update_ui()
 
-func _add_soldier(unit_type: String) -> void:
+func _add_soldier(unit_type: String, saved_data: Dictionary = {}) -> void:
 	if not UNIT_DATA.has(unit_type):
 		return
 	var stats: Dictionary = UNIT_DATA[unit_type]
@@ -1728,7 +1728,7 @@ func _add_soldier(unit_type: String) -> void:
 	var row := int(index / 8)
 	soldier.position = Vector3(-17.0 + float(row) * 1.0, 0.0, -7.0 + float(slot) * 1.8)
 	add_child(soldier)
-	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp), "order": "guard", "arms": arm_pivots, "legs": leg_pivots, "weapon_pivot": weapon_pivot, "phase": randf() * TAU, "moving": false, "attack_flash": 0.0})
+	soldiers.append({"node": soldier, "type": unit_type, "hp": float(stats.hp), "max_hp": float(stats.hp), "order": "guard", "arms": arm_pivots, "legs": leg_pivots, "weapon_pivot": weapon_pivot, "phase": randf() * TAU, "moving": false, "attack_flash": 0.0, "xp": maxf(0.0, float(saved_data.get("xp", 0.0))), "rank": clampi(int(saved_data.get("rank", 0)), 0, 3)})
 	soldier_cooldowns[index] = randf_range(0.0, 0.4)
 
 func _soldier_piece(parent: Node3D, mesh: Mesh, piece_position: Vector3, material: Material) -> MeshInstance3D:
@@ -1772,10 +1772,10 @@ func _clear_soldiers() -> void:
 	soldiers.clear()
 	soldier_cooldowns.clear()
 
-func _get_saved_army() -> Array[String]:
-	var saved: Array[String] = []
+func _get_saved_army() -> Array[Dictionary]:
+	var saved: Array[Dictionary] = []
 	for soldier_data in soldiers:
-		saved.append(str(soldier_data.type))
+		saved.append({"type": str(soldier_data.type), "xp": float(soldier_data.get("xp", 0.0)), "rank": int(soldier_data.get("rank", 0))})
 	return saved
 
 func _update_soldiers(delta: float) -> void:
@@ -1801,7 +1801,8 @@ func _update_soldiers(delta: float) -> void:
 			var cooldown := float(soldier_cooldowns.get(i, 0.0)) - delta
 			if cooldown <= 0.0:
 				var target_data: Dictionary = enemies[target_index]
-				var damage: float = float(stats.damage) * float(relic_army_damage) * float(technology_system.multiplier("army_damage"))
+				var veteran_rank := clampi(int(soldier_data.get("rank", 0)), 0, 3)
+				var damage: float = float(stats.damage) * float(relic_army_damage) * float(technology_system.multiplier("army_damage")) * (1.0 + float(veteran_rank) * 0.07)
 				var troop_type := str(soldier_data.type)
 				var enemy_type := str(target_data.type)
 				if troop_type == "crossbow" and enemy_type in ["armored", "siege_titan", "brute"]:
@@ -1815,12 +1816,15 @@ func _update_soldiers(delta: float) -> void:
 					target_data.bleed_damage = maxf(float(target_data.get("bleed_damage", 0.0)), 3.0 + float(wave_number) * 0.25)
 				if troop_type == "guardian":
 					damage *= 1.12
-				var armor_factor := 0.65 if float(target_data.get("armor_break_timer", 0.0)) > 0.0 else 1.0
+				var armor_factor := 1.35 if float(target_data.get("armor_break_timer", 0.0)) > 0.0 else 1.0
 				target_data.hp = float(target_data.hp) - damage * armor_factor
 				enemies[target_index] = target_data
 				if float(target_data.hp) <= 0.0:
 					_remove_enemy(target_index)
-				soldier_cooldowns[i] = float(stats.interval)
+				soldier_data.xp = float(soldier_data.get("xp", 0.0)) + 1.0
+				soldier_data.rank = mini(3, int(floor(float(soldier_data.xp) / 20.0)))
+				soldiers[i] = soldier_data
+				soldier_cooldowns[i] = float(stats.interval) * (1.0 - float(soldier_data.rank) * 0.025)
 			else:
 				soldier_cooldowns[i] = cooldown
 			continue
@@ -3452,7 +3456,10 @@ func _load_game() -> void:
 	resources = {"wood": int(parsed.resources.get("wood", 0)), "stone": int(parsed.resources.get("stone", 0)), "gold": int(parsed.resources.get("gold", 0)), "food": int(parsed.resources.get("food", 45)), "iron": int(parsed.resources.get("iron", 0))}
 	_clear_soldiers()
 	for saved_unit in parsed.get("army", []):
-		_add_soldier(str(saved_unit))
+		if typeof(saved_unit) == TYPE_DICTIONARY:
+			_add_soldier(str(saved_unit.get("type", "swordsman")), saved_unit)
+		else:
+			_add_soldier(str(saved_unit))
 	for saved in parsed.buildings:
 		var kind := str(saved.get("type", ""))
 		if not BUILDINGS.has(kind): continue
