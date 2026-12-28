@@ -367,7 +367,7 @@ func _create_ui() -> void:
 	speed_row.add_child(speed_label)
 
 	var footer := Label.new()
-	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 0.9"
+	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 1.0"
 	footer.position = Vector2(16, 872)
 	footer.add_theme_font_size_override("font_size", 12)
 	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
@@ -661,7 +661,13 @@ func _update_wave_spawning(delta: float) -> void:
 func _spawn_enemy() -> void:
 	var enemy_type := "raider"
 	var cycle := wave_spawn_index % 6
-	if wave_number >= 2 and cycle == 2:
+	if wave_number >= 5 and wave_number % 5 == 0 and wave_spawn_index == 0:
+		enemy_type = "siege_titan"
+	elif wave_number >= 3 and cycle == 5:
+		enemy_type = "saboteur"
+	elif wave_number >= 4 and cycle == 1:
+		enemy_type = "armored"
+	elif wave_number >= 2 and cycle == 2:
 		enemy_type = "runner"
 	elif wave_number >= 3 and cycle == 4:
 		enemy_type = "brute"
@@ -683,6 +689,21 @@ func _spawn_enemy() -> void:
 			speed *= 0.58
 			color = Color(0.27, 0.25, 0.34)
 			body_scale = Vector3(1.05, 1.12, 0.72)
+		"saboteur":
+			hp *= 0.9
+			speed *= 1.12
+			color = Color(0.66, 0.29, 0.18)
+			body_scale = Vector3(0.68, 0.88, 0.48)
+		"armored":
+			hp *= 2.0
+			speed *= 0.72
+			color = Color(0.38, 0.43, 0.49)
+			body_scale = Vector3(0.88, 1.0, 0.62)
+		"siege_titan":
+			hp *= 5.5
+			speed *= 0.42
+			color = Color(0.30, 0.20, 0.25)
+			body_scale = Vector3(1.55, 1.65, 1.05)
 		_:
 			body_scale = Vector3(0.72, 0.9, 0.48)
 	var monster_parts := _make_monster_model(enemy, color, body_scale, enemy_type)
@@ -919,7 +940,12 @@ func _update_enemies(delta: float) -> void:
 		var target_wall: Dictionary = wall_segments.get(breach_target_y, {})
 		var wall_z := _cell_center(Vector2i(WALL_GRID_X, breach_target_y)).z
 		if not target_wall.is_empty() and float(target_wall.hp) > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z - wall_z) <= 1.1:
-			_set_wall_segment_hp(breach_target_y, float(target_wall.hp) - WALL_SEGMENT_DAMAGE_PER_SEC * delta)
+			var wall_damage := WALL_SEGMENT_DAMAGE_PER_SEC
+			if str(enemy_data.get("type", "")) == "saboteur":
+				wall_damage *= 2.5
+			elif str(enemy_data.get("type", "")) == "siege_titan":
+				wall_damage *= 4.0
+			_set_wall_segment_hp(breach_target_y, float(target_wall.hp) - wall_damage * delta)
 			var updated_wall: Dictionary = wall_segments[breach_target_y]
 			if float(updated_wall.hp) <= 0.0:
 				status_label.text = "Wall breach at segment %d! Enemies are entering the settlement." % breach_target_y
