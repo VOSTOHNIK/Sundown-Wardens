@@ -524,13 +524,27 @@ func _on_build_category_selected(index: int) -> void:
 	for item in categories[index]:
 		var key: String = item[0]
 		var data: Dictionary = BUILDINGS[key]
-		build_option.add_item("%s  •  %d Wood / %d Stone" % [item[1], data.wood, data.stone])
+		build_option.add_item("%s  •  %d Wood / %d Stone / %d Gold" % [item[1], data.wood, data.stone, data.gold])
 		build_option.set_item_metadata(build_option.item_count - 1, key)
+	# OptionButton does not reliably select a newly populated first item.
+	# Select it explicitly so every category (including the single-item
+	# Military category) immediately enters placement mode.
+	if build_option.item_count > 0:
+		build_option.select(0)
+		_on_build_option_selected(0)
+	else:
+		placing_type = ""
+		if is_instance_valid(ghost):
+			ghost.visible = false
 
 func _on_build_option_selected(index: int) -> void:
 	if index < 0 or index >= build_option.item_count:
 		return
-	_select_building(str(build_option.get_item_metadata(index)))
+	var building_key = build_option.get_item_metadata(index)
+	if building_key == null or not BUILDINGS.has(str(building_key)):
+		status_label.text = "Invalid building selection. Choose a building again."
+		return
+	_select_building(str(building_key))
 
 func _recruit_selected_unit() -> void:
 	if recruit_option == null or recruit_option.item_count == 0:
@@ -1631,7 +1645,7 @@ func _place_building() -> void:
 	if hit == null: return
 	var cell := _get_cell(hit)
 	if not _is_cell_valid_for_type(cell, placing_type):
-		status_label.text = "Build towers and economy inside the settlement; build barricades and traps in the outer wilderness."
+		status_label.text = "Invalid location for %s. Place military and economy buildings in the settlement, left of the central wall." % str(BUILDINGS[placing_type].title)
 		return
 	if not _can_afford(placing_type):
 		status_label.text = "Not enough resources for this building."
