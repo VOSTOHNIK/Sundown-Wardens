@@ -1816,6 +1816,15 @@ func _update_soldiers(delta: float) -> void:
 					target_data.bleed_damage = maxf(float(target_data.get("bleed_damage", 0.0)), 3.0 + float(wave_number) * 0.25)
 				if troop_type == "guardian":
 					damage *= 1.12
+				else:
+					for ally_data in soldiers:
+						if str(ally_data.get("type", "")) == "guardian":
+							var guardian_node: Node3D = ally_data.get("node")
+							if is_instance_valid(guardian_node) and guardian_node != soldier_node:
+								var guardian_distance := Vector2(guardian_node.position.x - soldier_node.position.x, guardian_node.position.z - soldier_node.position.z).length()
+								if guardian_distance <= 4.5:
+									damage *= 1.08
+									break
 				var armor_factor := 1.35 if float(target_data.get("armor_break_timer", 0.0)) > 0.0 else 1.0
 				target_data.hp = float(target_data.hp) - damage * armor_factor
 				enemies[target_index] = target_data
@@ -3569,7 +3578,15 @@ func _update_ui() -> void:
 		var housing := _get_housing_capacity()
 		population_label.text = "👥 %d/%d   🧑‍🌾 %d/%d   🍖 %d/5s" % [population, housing, employed_workers, available_jobs, int(ceil(float(population) / 10.0))]
 	if army_label != null:
-		army_label.text = "⚔ %d/32   🍖 %d/5s" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
+		var veteran_count := 0
+		var elite_count := 0
+		for soldier_data in soldiers:
+			var rank := int(soldier_data.get("rank", 0))
+			if rank >= 1:
+				veteran_count += 1
+			if rank >= 3:
+				elite_count += 1
+		army_label.text = "⚔ %d/32   ★ %d veterans (%d elite)   🍖 %d/5s" % [soldiers.size(), veteran_count, elite_count, int(ceil(float(soldiers.size()) * 0.25))]
 	if combat_label != null:
 		combat_label.text = "🌑 WAVE %d   🏰 %d HP" % [wave_number, core_health]
 	if gate_health_label != null:
