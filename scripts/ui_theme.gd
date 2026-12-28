@@ -35,6 +35,20 @@ static func apply(root: Control) -> void:
 	button_pressed.bg_color = Color(0.36, 0.28, 0.15, 1.0)
 	button_pressed.border_color = Color(1.0, 0.79, 0.43, 1.0)
 
+
+	var progress_background := StyleBoxFlat.new()
+	progress_background.bg_color = Color(0.10, 0.12, 0.10, 1.0)
+	progress_background.border_color = Color(0.34, 0.31, 0.24, 1.0)
+	progress_background.set_border_width_all(1)
+	progress_background.set_corner_radius_all(3)
+	var progress_fill := StyleBoxFlat.new()
+	progress_fill.bg_color = Color(0.55, 0.68, 0.38, 1.0)
+	progress_fill.set_corner_radius_all(3)
+	var tab_normal := button_normal.duplicate() as StyleBoxFlat
+	tab_normal.bg_color = Color(0.09, 0.105, 0.09, 1.0)
+	var tab_selected := button_pressed.duplicate() as StyleBoxFlat
+	tab_selected.bg_color = Color(0.25, 0.21, 0.13, 1.0)
+
 	theme.set_stylebox("panel", "Panel", panel_style)
 	theme.set_stylebox("normal", "Button", button_normal)
 	theme.set_stylebox("hover", "Button", button_hover)
@@ -43,6 +57,13 @@ static func apply(root: Control) -> void:
 	theme.set_stylebox("normal", "OptionButton", button_normal)
 	theme.set_stylebox("hover", "OptionButton", button_hover)
 	theme.set_stylebox("pressed", "OptionButton", button_pressed)
+	theme.set_stylebox("background", "ProgressBar", progress_background)
+	theme.set_stylebox("fill", "ProgressBar", progress_fill)
+	theme.set_stylebox("tab_unselected", "TabBar", tab_normal)
+	theme.set_stylebox("tab_hovered", "TabBar", button_hover)
+	theme.set_stylebox("tab_selected", "TabBar", tab_selected)
+	theme.set_stylebox("tab_focus", "TabBar", tab_selected)
+	theme.set_font_size("font_size", "TabBar", 11)
 	theme.set_color("font_color", "Label", PARCHMENT)
 	theme.set_color("font_color", "Button", PARCHMENT)
 	theme.set_color("font_hover_color", "Button", Color(1.0, 0.91, 0.67, 1.0))
