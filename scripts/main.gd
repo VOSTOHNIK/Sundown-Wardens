@@ -849,9 +849,12 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var start := Vector2i(GRID_SIZE - 1, rng.randi_range(2, GRID_SIZE - 3))
-	breach_target_y = rng.randi_range(1, GRID_SIZE - 2)
-	if breach_target_y == GATE_GRID_Y - 1 or breach_target_y == GATE_GRID_Y:
-		breach_target_y = 10 if breach_target_y == GATE_GRID_Y - 1 else 22
+	if rng.randf() < 0.28:
+		breach_target_y = GATE_GRID_Y
+	else:
+		breach_target_y = rng.randi_range(1, GRID_SIZE - 2)
+		if breach_target_y == GATE_GRID_Y - 1 or breach_target_y == GATE_GRID_Y:
+			breach_target_y = 10 if breach_target_y == GATE_GRID_Y - 1 else 22
 	var goal := Vector2i(5, GATE_GRID_Y)
 	var route_ids: Array[Vector2i] = []
 	for attempt in range(24):
