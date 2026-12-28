@@ -871,8 +871,8 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 					astar.set_point_solid(cell, true)
 		for wall_y in range(GRID_SIZE):
 			astar.set_point_solid(Vector2i(WALL_GRID_X, wall_y), true)
-		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y - 1), false)
-		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y), false)
+		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y - 1), true)
+		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y), true)
 		astar.set_point_solid(Vector2i(WALL_GRID_X, breach_target_y), false)
 		var candidate := astar.get_id_path(start, goal)
 		if candidate.size() >= 18:
