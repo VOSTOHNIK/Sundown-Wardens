@@ -37,6 +37,7 @@ var last_report := "Trade office ready."
 var last_event := ""
 var event_cooldown := 0.0
 var simulation_time := 0.0
+var route_condition_timer := 0.0
 var caravan_sequence := 0
 var contract_sequence := 0
 var ledger: Array[Dictionary] = []
@@ -213,6 +214,10 @@ func update(delta: float, day: int, resources: Dictionary, climate: RefCounted, 
 	event_cooldown = maxf(0.0, event_cooldown - delta)
 	sync_inventory(resources)
 	update_market(delta, climate, council)
+	route_condition_timer += delta
+	if route_condition_timer >= 20.0:
+		route_condition_timer = 0.0
+		_update_route_conditions(climate)
 	_advance_caravans(delta, result)
 	_advance_contracts(delta, result)
 	if day != day_marker:
@@ -220,6 +225,23 @@ func update(delta: float, day: int, resources: Dictionary, climate: RefCounted, 
 		result.day_changed = true
 	_apply_spoilage(delta, climate)
 	return result
+
+func _update_route_conditions(climate: RefCounted) -> void:
+	var weather_risk := climate.get_weather_risk()
+	var rainfall := float(climate.get("rainfall"))
+	for route_name in ROUTE_NAMES:
+		var route: Dictionary = route_status[route_name]
+		var danger := float(route.get("danger", 0.12))
+		if weather_risk >= 3:
+			danger += 0.012
+		elif rainfall >= 0.8:
+			danger += 0.006
+		else:
+			danger -= 0.0015
+		if trade_perks.has("escorts"):
+			danger -= 0.001
+		route.danger = clampf(danger, 0.02, 0.85)
+		route_status[route_name] = route
 
 func _on_new_day(day: int) -> void:
 	day_marker = day
@@ -536,6 +558,7 @@ func reset() -> void:
 	last_event = ""
 	event_cooldown = 0.0
 	simulation_time = 0.0
+	route_condition_timer = 0.0
 	caravan_sequence = 0
 	contract_sequence = 0
 	ledger.clear()
@@ -545,7 +568,7 @@ func reset() -> void:
 	_initialize_routes()
 
 func save_state() -> Dictionary:
-	return {"inventory":inventory.duplicate(true),"reserved":reserved.duplicate(true),"capacity":capacity,"overflow_lost":overflow_lost.duplicate(true),"spoilage_total":spoilage_total,"fractional_spoilage":fractional_spoilage,"market_index":market_index.duplicate(true),"market_history":market_history.duplicate(true),"active_contracts":active_contracts.duplicate(true),"completed_contracts":completed_contracts.duplicate(true),"failed_contracts":failed_contracts.duplicate(true),"caravans":caravans.duplicate(true),"route_status":route_status.duplicate(true),"route_reputation":route_reputation,"trade_xp":trade_xp,"trade_level":trade_level,"trade_perks":trade_perks.duplicate(),"simulation_time":simulation_time,"caravan_sequence":caravan_sequence,"contract_sequence":contract_sequence,"ledger":ledger.duplicate(true),"daily_imports":daily_imports.duplicate(true),"daily_exports":daily_exports.duplicate(true),"daily_gold_delta":daily_gold_delta,"day_marker":day_marker,"seed_value":seed_value,"rng_state":rng.state}
+	return {"inventory":inventory.duplicate(true),"reserved":reserved.duplicate(true),"capacity":capacity,"overflow_lost":overflow_lost.duplicate(true),"spoilage_total":spoilage_total,"fractional_spoilage":fractional_spoilage,"market_index":market_index.duplicate(true),"market_history":market_history.duplicate(true),"active_contracts":active_contracts.duplicate(true),"completed_contracts":completed_contracts.duplicate(true),"failed_contracts":failed_contracts.duplicate(true),"caravans":caravans.duplicate(true),"route_status":route_status.duplicate(true),"route_reputation":route_reputation,"trade_xp":trade_xp,"trade_level":trade_level,"trade_perks":trade_perks.duplicate(),"simulation_time":simulation_time,"route_condition_timer":route_condition_timer,"caravan_sequence":caravan_sequence,"contract_sequence":contract_sequence,"ledger":ledger.duplicate(true),"daily_imports":daily_imports.duplicate(true),"daily_exports":daily_exports.duplicate(true),"daily_gold_delta":daily_gold_delta,"day_marker":day_marker,"seed_value":seed_value,"rng_state":rng.state}
 
 func load_state(data: Dictionary) -> void:
 	inventory = data.get("inventory", inventory).duplicate(true)
@@ -577,6 +600,7 @@ func load_state(data: Dictionary) -> void:
 		if ["preservation","escorts","negotiators","warehouses"].has(str(perk_id)):
 			trade_perks.append(str(perk_id))
 	simulation_time = maxf(0.0, float(data.get("simulation_time", 0.0)))
+	route_condition_timer = clampf(float(data.get("route_condition_timer", 0.0)), 0.0, 20.0)
 	caravan_sequence = maxi(0, int(data.get("caravan_sequence", 0)))
 	contract_sequence = maxi(0, int(data.get("contract_sequence", 0)))
 	ledger = data.get("ledger", []).duplicate(true)
