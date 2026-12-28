@@ -1,6 +1,8 @@
 extends Node3D
 
 const TechnologySystem = preload("res://scripts/technology_system.gd")
+const UiTheme = preload("res://scripts/ui_theme.gd")
+const UiFrame = preload("res://scripts/ui_frame.gd")
 
 const GRID_SIZE := 32
 const CELL_SIZE := 2.0
@@ -433,47 +435,7 @@ func _create_lighting() -> void:
 	add_child(world_env)
 
 func _apply_strategy_ui_theme(root: Control) -> void:
-	var theme := Theme.new()
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.055, 0.066, 0.058, 0.97)
-	panel_style.border_color = Color(0.62, 0.48, 0.27, 0.98)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(5)
-	panel_style.content_margin_left = 12.0
-	panel_style.content_margin_right = 12.0
-	panel_style.content_margin_top = 9.0
-	panel_style.content_margin_bottom = 9.0
-	var button_normal := StyleBoxFlat.new()
-	button_normal.bg_color = Color(0.13, 0.145, 0.12, 1.0)
-	button_normal.border_color = Color(0.53, 0.43, 0.27)
-	button_normal.set_border_width_all(1)
-	button_normal.set_corner_radius_all(4)
-	button_normal.content_margin_left = 10.0
-	button_normal.content_margin_right = 10.0
-	button_normal.content_margin_top = 7.0
-	button_normal.content_margin_bottom = 7.0
-	var button_hover := button_normal.duplicate() as StyleBoxFlat
-	button_hover.bg_color = Color(0.27, 0.25, 0.16, 1.0)
-	button_hover.border_color = Color(0.91, 0.71, 0.37)
-	var button_pressed := button_normal.duplicate() as StyleBoxFlat
-	button_pressed.bg_color = Color(0.36, 0.28, 0.15, 1.0)
-	button_pressed.border_color = Color(1.0, 0.79, 0.43)
-	theme.set_stylebox("panel", "Panel", panel_style)
-	theme.set_stylebox("normal", "Button", button_normal)
-	theme.set_stylebox("hover", "Button", button_hover)
-	theme.set_stylebox("pressed", "Button", button_pressed)
-	theme.set_stylebox("focus", "Button", button_hover)
-	theme.set_stylebox("normal", "OptionButton", button_normal)
-	theme.set_stylebox("hover", "OptionButton", button_hover)
-	theme.set_stylebox("pressed", "OptionButton", button_pressed)
-	theme.set_color("font_color", "Label", Color(0.84, 0.84, 0.75))
-	theme.set_color("font_color", "Button", Color(0.91, 0.87, 0.74))
-	theme.set_color("font_hover_color", "Button", Color(1.0, 0.91, 0.67))
-	theme.set_color("font_pressed_color", "Button", Color(1.0, 0.96, 0.82))
-	theme.set_color("font_color", "OptionButton", Color(0.91, 0.87, 0.74))
-	theme.set_font_size("font_size", "Button", 13)
-	theme.set_font_size("font_size", "OptionButton", 13)
-	root.theme = theme
+	UiTheme.apply(root)
 
 
 func _create_ui() -> void:
@@ -488,7 +450,7 @@ func _create_ui() -> void:
 	_apply_strategy_ui_theme(ui_root)
 
 	# TOP RESOURCE / COMMAND BAR
-	var top_bar := PanelContainer.new()
+	var top_bar := UiFrame.new()
 	top_bar.anchor_left = 0.015
 	top_bar.anchor_right = 0.985
 	top_bar.offset_top = 10
@@ -591,7 +553,7 @@ func _create_ui() -> void:
 	command_row.add_child(load_button)
 
 	# LEFT COMMAND / INSPECTION PANEL
-	var side_panel := PanelContainer.new()
+	var side_panel := UiFrame.new()
 	side_panel.anchor_left = 0.015
 	side_panel.anchor_top = 0.5
 	side_panel.anchor_bottom = 1.0
@@ -686,7 +648,7 @@ func _create_ui() -> void:
 	side_column.add_child(hint_label)
 
 	# RIGHT INTELLIGENCE PANEL — LIVE SIEGE STATUS
-	var intel_panel := PanelContainer.new()
+	var intel_panel := UiFrame.new()
 	intel_panel.anchor_left = 0.80
 	intel_panel.anchor_right = 0.985
 	intel_panel.anchor_top = 0.145
@@ -739,7 +701,7 @@ func _create_ui() -> void:
 	intel_column.add_child(intel_tip)
 
 	# BOTTOM COMMAND DECK — BUILD / ARMY / RESEARCH / SIEGE
-	var dock := PanelContainer.new()
+	var dock := UiFrame.new()
 	dock.anchor_left = 0.30
 	dock.anchor_right = 0.985
 	dock.anchor_top = 1.0
