@@ -3,7 +3,7 @@
 Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 
 ## New in 1.1 — Castle Assault & Outer Defenses
-- Enemy routes now pass through the selected breach point and continue into the settlement toward the Castle Keep, rather than ending at the inner edge of the map.
+- Enemy routes now pass through the selected breach point and continue into the settlement toward the Castle Keep, rather than ending at the inner edge of the map. Some assaults target the main gate directly; others choose a wall segment.
 - The Castle Keep health is displayed separately and included in save files.
 - Outer Barricades, Spike Traps and Tar Pits can be built in the wilderness outside the wall. Defensive obstacles are no longer restricted to the settlement side.
 - Outer Barricades slow enemies that pass close to them; Tar Pits damage and heavily slow each enemy that crosses them once; Spike Traps deal a large one-time burst of damage to each enemy that triggers them.
