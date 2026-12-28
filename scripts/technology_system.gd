@@ -25,6 +25,22 @@ func get_title(technology_id: String) -> String:
 		return "Unknown"
 	return str(TECHNOLOGIES[technology_id].title)
 
+func get_details(technology_id: String) -> String:
+	if not TECHNOLOGIES.has(technology_id):
+		return "Select a technology to inspect its effects and cost."
+	var data: Dictionary = TECHNOLOGIES[technology_id]
+	var costs: Array[String] = []
+	for resource_id in data.cost.keys():
+		costs.append("%d %s" % [int(data.cost[resource_id]), str(resource_id).capitalize()])
+	var effects: Array[String] = []
+	for bonus_id in data.bonus.keys():
+		var percentage := int(round((float(data.bonus[bonus_id]) - 1.0) * 100.0))
+		var effect_text := "+%d%% %s" % [percentage, str(bonus_id).replace("_", " ")]
+		if percentage < 0:
+			effect_text = "%d%% %s" % [percentage, str(bonus_id).replace("_", " ")]
+		effects.append(effect_text)
+	return "%s\nCost: %s\nEffect: %s" % [str(data.description), ", ".join(costs), ", ".join(effects)]
+
 func get_status(technology_id: String) -> String:
 	if not TECHNOLOGIES.has(technology_id):
 		return "Unknown research."
