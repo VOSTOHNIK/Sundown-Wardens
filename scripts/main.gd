@@ -79,6 +79,8 @@ var resource_value_labels: Array[Label] = []
 var core_node: Node3D
 var projectiles: Array[Dictionary] = []
 var building_info_label: Label
+var rain_particles: CPUParticles3D
+var frost_particles: CPUParticles3D
 var wall_health_bar: ProgressBar
 var gate_health_bar: ProgressBar
 var keep_health_bar: ProgressBar
@@ -193,6 +195,7 @@ func _ready() -> void:
 	_create_siege_wall()
 	_create_camera()
 	_create_lighting()
+	_create_weather_effects()
 	_create_ui()
 	_create_menu()
 	_create_ghost()
@@ -2946,6 +2949,70 @@ func _update_climate_visuals(delta: float) -> void:
 		var tint: Color = world_climate.get_sky_tint()
 		climate_sky_material.sky_top_color = Color(0.055, 0.09, 0.13).lerp(tint, 0.16)
 		climate_sky_material.sky_horizon_color = Color(0.22, 0.25, 0.22).lerp(tint, 0.30)
+	var weather_data: Dictionary = world_climate.get_weather()
+	var rain_strength := float(weather_data.get("rain", 0.0))
+	if is_instance_valid(rain_particles):
+		rain_particles.emitting = rain_strength > 0.08
+		rain_particles.amount_ratio = clampf(rain_strength, 0.0, 1.0)
+		rain_particles.position = Vector3(camera_target.x, 14.0, camera_target.z)
+	if is_instance_valid(frost_particles):
+		var frost_active := str(world_climate.weather_id) == "frost"
+		frost_particles.emitting = frost_active
+		frost_particles.position = Vector3(camera_target.x, 8.0, camera_target.z)
+
+func _create_weather_effects() -> void:
+	# CPU particles are compatible with the project's GL Compatibility renderer.
+	rain_particles = CPUParticles3D.new()
+	rain_particles.name = "RainWeather"
+	rain_particles.amount = 280
+	rain_particles.lifetime = 0.9
+	rain_particles.emitting = false
+	rain_particles.local_coords = true
+	rain_particles.direction = Vector3(-0.12, -1.0, 0.0)
+	rain_particles.spread = 5.0
+	rain_particles.gravity = Vector3(0.0, -2.0, 0.0)
+	rain_particles.initial_velocity_min = 18.0
+	rain_particles.initial_velocity_max = 25.0
+	rain_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_particles.emission_box_extents = Vector3(23.0, 0.0, 23.0)
+	var rain_streak := CylinderMesh.new()
+	rain_streak.top_radius = 0.012
+	rain_streak.bottom_radius = 0.018
+	rain_streak.height = 0.34
+	var rain_material := StandardMaterial3D.new()
+	rain_material.albedo_color = Color(0.55, 0.70, 0.82, 0.58)
+	rain_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rain_streak.material = rain_material
+	rain_particles.mesh = rain_streak
+	rain_particles.position = Vector3(0.0, 14.0, 0.0)
+	add_child(rain_particles)
+
+	frost_particles = CPUParticles3D.new()
+	frost_particles.name = "FrostFlurries"
+	frost_particles.amount = 90
+	frost_particles.lifetime = 5.0
+	frost_particles.emitting = false
+	frost_particles.local_coords = true
+	frost_particles.direction = Vector3(0.0, -1.0, 0.0)
+	frost_particles.spread = 22.0
+	frost_particles.gravity = Vector3(0.0, -0.45, 0.0)
+	frost_particles.initial_velocity_min = 0.8
+	frost_particles.initial_velocity_max = 2.2
+	frost_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	frost_particles.emission_box_extents = Vector3(22.0, 0.0, 22.0)
+	var snow_flake := SphereMesh.new()
+	snow_flake.radius = 0.055
+	snow_flake.height = 0.11
+	var snow_material := StandardMaterial3D.new()
+	snow_material.albedo_color = Color(0.84, 0.90, 0.94, 0.82)
+	snow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	snow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	snow_flake.material = snow_material
+	frost_particles.mesh = snow_flake
+	frost_particles.position = Vector3(0.0, 8.0, 0.0)
+	add_child(frost_particles)
+
 
 func _process(delta: float) -> void:
 	if not game_started or pause_menu_open:
