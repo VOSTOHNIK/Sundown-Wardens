@@ -3,6 +3,8 @@ extends Node3D
 const TechnologySystem = preload("res://scripts/technology_system.gd")
 const UiTheme = preload("res://scripts/ui_theme.gd")
 const UiFrame = preload("res://scripts/ui_frame.gd")
+const WorldClimate = preload("res://scripts/world_climate.gd")
+const SettlementCouncil = preload("res://scripts/settlement_council.gd")
 
 const GRID_SIZE := 32
 const CELL_SIZE := 2.0
@@ -135,6 +137,13 @@ var population_growth_timer := 0.0
 var starvation_cycles := 0
 var population_label: Label
 var technology_system
+var world_climate
+var settlement_council
+var climate_status_label: Label
+var council_status_label: Label
+var council_policy_option: OptionButton
+var council_policy_info: Label
+var hud_council_panel: Control
 var technology_option: OptionButton
 var technology_status_label: Label
 var settlement_event_label: Label
@@ -162,6 +171,8 @@ const UNIT_DATA := {
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	technology_system = TechnologySystem.new()
+	world_climate = WorldClimate.new()
+	settlement_council = SettlementCouncil.new()
 	_create_world()
 	_create_siege_wall()
 	_create_camera()
@@ -825,7 +836,7 @@ func _create_ui() -> void:
 	var main_tabs := HBoxContainer.new()
 	main_tabs.add_theme_constant_override("separation", 6)
 	dock_column.add_child(main_tabs)
-	var tab_specs := [["BUILD", "⌂"], ["ARMY", "⚔"], ["ACADEMY", "✧"], ["SIEGE", "🛡"]]
+	var tab_specs := [["BUILD", "⌂"], ["ARMY", "⚔"], ["ACADEMY", "✧"], ["SIEGE", "🛡"], ["COUNCIL", "⚖"]]
 	for tab_spec in tab_specs:
 		var tab_button := Button.new()
 		tab_button.text = "%s   %s" % [tab_spec[1], tab_spec[0]]
@@ -1024,6 +1035,7 @@ func _show_hud_tab(tab_name: String) -> void:
 	hud_army_panel.visible = tab_name == "ARMY"
 	hud_academy_panel.visible = tab_name == "ACADEMY"
 	hud_siege_panel.visible = tab_name == "SIEGE"
+	hud_council_panel.visible = tab_name == "COUNCIL"
 
 
 func _research_selected_technology() -> void:
