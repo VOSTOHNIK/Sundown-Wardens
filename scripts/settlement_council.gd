@@ -95,7 +95,8 @@ func advance(delta: float, climate: WorldClimate, snapshot: Dictionary) -> Dicti
 	var result := {"event_id":"","policy_expired":false,"crisis_changed":false,"morale_changed":false}
 	if delta <= 0.0:
 		return result
-	event_cooldown = maxf(0.0, event_cooldown - delta)
+	if str(snapshot.get("pending_event", "")).is_empty():
+		event_cooldown = maxf(0.0, event_cooldown - delta)
 	policy_cooldown = maxf(0.0, policy_cooldown - delta)
 	policy_timer = maxf(0.0, policy_timer - delta)
 	army_bonus_timer = maxf(0.0, army_bonus_timer - delta)
@@ -208,6 +209,9 @@ func resolve_event(event_id: String, choice: int, state: Dictionary) -> Dictiona
 		return {"ok":false,"message":"The council could not resolve this event."}
 	var resources: Dictionary = state.get("resources", {})
 	var costs: Dictionary = option.get("cost", {})
+	var recruit_count := int(option.get("recruitment", 0))
+	if recruit_count > 0 and int(state.get("soldier_count", 0)) + recruit_count > 32:
+		return {"ok":false,"message":"The garrison has no room for all volunteers."}
 	var population_change := int(option.get("population", 0))
 	var population := int(state.get("population", 0))
 	var housing := int(state.get("housing", 999))
@@ -272,6 +276,16 @@ func activate_policy(policy_id: String, state: Dictionary) -> Dictionary:
 	policy_timer = float(data.get("duration", 60.0))
 	policy_cooldown = 30.0
 	lifetime_policies += 1
+	if policy_id == "healers":
+		disease = maxf(0.0, disease - 12.0)
+		crisis_flags["volunteer_healers"] = true
+	if policy_id == "fortification":
+		crisis_flags.erase("bridge_damaged")
+	if policy_id == "emergency_farms":
+		crisis_flags.erase("cellar_damp")
+	if policy_id == "public_works":
+		crisis_flags.erase("foundry_closed")
+		crisis_flags.erase("bridge_damaged")
 	policy_history.append(policy_id)
 	while policy_history.size() > 8:
 		policy_history.pop_front()
