@@ -97,7 +97,7 @@ func _init(seed_value: int = 0) -> void:
 		rng.randomize()
 		random_seed = int(rng.seed)
 
-func advance(delta: float, climate: WorldClimate, snapshot: Dictionary) -> Dictionary:
+func advance(delta: float, climate, snapshot: Dictionary) -> Dictionary:
 	var result := {"event_id":"","policy_expired":false,"crisis_changed":false,"morale_changed":false}
 	if delta <= 0.0:
 		return result
@@ -147,7 +147,7 @@ func advance(delta: float, climate: WorldClimate, snapshot: Dictionary) -> Dicti
 			lifetime_events += 1
 	return result
 
-func _choose_event(snapshot: Dictionary, climate: WorldClimate) -> String:
+func _choose_event(snapshot: Dictionary, climate) -> String:
 	var ids: Array[String] = []
 	var weights: Array[float] = []
 	for event_id in EVENT_DATA.keys():
