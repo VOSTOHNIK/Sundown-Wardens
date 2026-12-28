@@ -1016,30 +1016,35 @@ func _create_ui() -> void:
 	garrison_heading.add_theme_font_size_override("font_size", 10)
 	hud_siege_panel.add_child(garrison_heading)
 	combat_label.text = "WAVE STATUS"
-	hud_council_panel = VBoxContainer.new()
+	hud_council_panel = ScrollContainer.new()
 	hud_council_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud_council_panel.visible = false
-	hud_council_panel.add_theme_constant_override("separation", 6)
+	hud_council_panel.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hud_council_panel.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	page_host.add_child(hud_council_panel)
+	var council_content := VBoxContainer.new()
+	council_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	council_content.add_theme_constant_override("separation", 6)
+	hud_council_panel.add_child(council_content)
 	var council_heading := Label.new()
 	council_heading.text = "THE WARDEN COUNCIL  •  SEASONS, PUBLIC ORDER & EDICTS"
 	council_heading.add_theme_font_size_override("font_size", 12)
 	council_heading.add_theme_color_override("font_color", Color(0.91, 0.78, 0.49))
-	hud_council_panel.add_child(council_heading)
+	council_content.add_child(council_heading)
 	climate_status_label = Label.new()
 	climate_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	climate_status_label.custom_minimum_size = Vector2(0, 76)
 	climate_status_label.add_theme_font_size_override("font_size", 11)
-	hud_council_panel.add_child(climate_status_label)
-	hud_council_panel.add_child(HSeparator.new())
+	council_content.add_child(climate_status_label)
+	council_content.add_child(HSeparator.new())
 	council_status_label = Label.new()
 	council_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	council_status_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	council_status_label.add_theme_font_size_override("font_size", 11)
-	hud_council_panel.add_child(council_status_label)
+	council_content.add_child(council_status_label)
 	var edict_row := HBoxContainer.new()
 	edict_row.add_theme_constant_override("separation", 8)
-	hud_council_panel.add_child(edict_row)
+	council_content.add_child(edict_row)
 	council_policy_option = OptionButton.new()
 	council_policy_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for policy_id in settlement_council.get_policy_ids():
@@ -1054,16 +1059,16 @@ func _create_ui() -> void:
 	council_policy_info = Label.new()
 	council_policy_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	council_policy_info.add_theme_font_size_override("font_size", 10)
-	hud_council_panel.add_child(council_policy_info)
+	council_content.add_child(council_policy_info)
 	var perk_heading := Label.new()
 	perk_heading.text = "COUNCIL PERKS  •  Unlock as the council gains experience"
 	perk_heading.add_theme_font_size_override("font_size", 10)
-	hud_council_panel.add_child(perk_heading)
+	council_content.add_child(perk_heading)
 	var perk_grid := GridContainer.new()
 	perk_grid.columns = 5
 	perk_grid.add_theme_constant_override("h_separation", 5)
 	perk_grid.add_theme_constant_override("v_separation", 4)
-	hud_council_panel.add_child(perk_grid)
+	council_content.add_child(perk_grid)
 	for perk_id in settlement_council.get_perk_ids():
 		var perk_button := Button.new()
 		perk_button.custom_minimum_size = Vector2(110, 48)
