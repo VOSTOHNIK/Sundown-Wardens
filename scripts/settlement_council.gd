@@ -100,6 +100,10 @@ func advance(delta: float, climate: WorldClimate, snapshot: Dictionary) -> Dicti
 	policy_timer = maxf(0.0, policy_timer - delta)
 	army_bonus_timer = maxf(0.0, army_bonus_timer - delta)
 	scout_bonus_timer = maxf(0.0, scout_bonus_timer - delta)
+	if army_bonus_timer <= 0.0:
+		temporary_army_bonus = 0.0
+	if scout_bonus_timer <= 0.0:
+		temporary_scout_bonus = 0.0
 	emergency_repair_timer = maxf(0.0, emergency_repair_timer - delta)
 	public_order_timer = maxf(0.0, public_order_timer - delta)
 	event_chain_timer = maxf(0.0, event_chain_timer - delta)
@@ -194,6 +198,11 @@ func resolve_event(event_id: String, choice: int, state: Dictionary) -> Dictiona
 		return {"ok":false,"message":"The council could not resolve this event."}
 	var resources: Dictionary = state.get("resources", {})
 	var costs: Dictionary = option.get("cost", {})
+	var population_change := int(option.get("population", 0))
+	var population := int(state.get("population", 0))
+	var housing := int(state.get("housing", 999))
+	if population_change > 0 and population + population_change > housing:
+		return {"ok":false,"message":"There is not enough housing for this decision."}
 	for resource_id in costs.keys():
 		if int(resources.get(resource_id, 0)) < int(costs[resource_id]):
 			return {"ok":false,"message":"Not enough %s for this decision." % str(resource_id)}
@@ -202,11 +211,6 @@ func resolve_event(event_id: String, choice: int, state: Dictionary) -> Dictiona
 	var gains: Dictionary = option.get("gain", {})
 	for resource_id in gains.keys():
 		resources[resource_id] = int(resources.get(resource_id, 0)) + int(gains[resource_id])
-	var population_change := int(option.get("population", 0))
-	var population := int(state.get("population", 0))
-	var housing := int(state.get("housing", 999))
-	if population_change > 0 and population + population_change > housing:
-		return {"ok":false,"message":"There is not enough housing for this decision."}
 	state.population = maxi(0, population + population_change)
 	morale = clampf(morale + float(option.get("morale", 0.0)), 0.0, 100.0)
 	stability = clampf(stability + float(option.get("stability", 0.0)), 0.0, 100.0)
