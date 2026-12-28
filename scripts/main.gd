@@ -1802,9 +1802,21 @@ func _update_soldiers(delta: float) -> void:
 			if cooldown <= 0.0:
 				var target_data: Dictionary = enemies[target_index]
 				var damage: float = float(stats.damage) * float(relic_army_damage) * float(technology_system.multiplier("army_damage"))
-				if str(soldier_data.type) == "crossbow" and str(target_data.type) in ["armored", "siege_titan", "brute"]:
+				var troop_type := str(soldier_data.type)
+				var enemy_type := str(target_data.type)
+				if troop_type == "crossbow" and enemy_type in ["armored", "siege_titan", "brute"]:
 					damage *= 1.45
-				target_data.hp = float(target_data.hp) - damage
+				if troop_type == "spearman" and enemy_type in ["brute", "siege_titan"]:
+					damage *= 1.65
+				if troop_type == "knight" and float(target_data.hp) / maxf(1.0, float(target_data.max_hp)) <= 0.30:
+					damage *= 1.5
+				if troop_type == "archer":
+					target_data.bleed_timer = maxf(float(target_data.get("bleed_timer", 0.0)), 3.5)
+					target_data.bleed_damage = maxf(float(target_data.get("bleed_damage", 0.0)), 3.0 + float(wave_number) * 0.25)
+				if troop_type == "guardian":
+					damage *= 1.12
+				var armor_factor := 0.65 if float(target_data.get("armor_break_timer", 0.0)) > 0.0 else 1.0
+				target_data.hp = float(target_data.hp) - damage * armor_factor
 				enemies[target_index] = target_data
 				if float(target_data.hp) <= 0.0:
 					_remove_enemy(target_index)
@@ -1929,7 +1941,7 @@ func _spawn_enemy() -> void:
 	var route := _enemy_path_points()
 	enemy.position = route[0]
 	add_child(enemy)
-	enemies.append({"node": enemy, "hp": hp, "max_hp": hp, "speed": speed, "path_index": 1, "path": route.duplicate(), "type": enemy_type, "hp_bar": hp_fill, "parts": monster_parts, "torso_base_y": monster_parts.torso.position.y})
+	enemies.append({"node": enemy, "hp": hp, "max_hp": hp, "speed": speed, "path_index": 1, "path": route.duplicate(), "type": enemy_type, "hp_bar": hp_fill, "parts": monster_parts, "torso_base_y": monster_parts.torso.position.y, "bleed_timer": 0.0, "bleed_tick": 0.0, "bleed_damage": 0.0, "slow_timer": 0.0, "armor_break_timer": 0.0})
 
 func _make_monster_model(root: Node3D, color: Color, body_scale: Vector3, enemy_type: String) -> Dictionary:
 	var skin := StandardMaterial3D.new()
@@ -2160,6 +2172,21 @@ func _update_enemies(delta: float) -> void:
 		var hp_ratio := clampf(float(enemy_data.hp) / float(enemy_data.max_hp), 0.0, 1.0)
 		hp_bar.scale.x = maxf(0.02, hp_ratio)
 		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
+		var bleed_timer := maxf(0.0, float(enemy_data.get("bleed_timer", 0.0)) - delta)
+		var bleed_tick := float(enemy_data.get("bleed_tick", 0.0)) + delta
+		if bleed_timer > 0.0 and bleed_tick >= 0.75:
+			enemy_data.hp = float(enemy_data.hp) - float(enemy_data.get("bleed_damage", 2.0))
+			bleed_tick = 0.0
+			_spawn_impact_effect(enemy_node.global_position + Vector3(0, 1.0, 0), Color(0.65, 0.12, 0.10), 0.28)
+		enemy_data.bleed_timer = bleed_timer
+		enemy_data.bleed_tick = bleed_tick
+		enemy_data.slow_timer = maxf(0.0, float(enemy_data.get("slow_timer", 0.0)) - delta)
+		enemy_data.armor_break_timer = maxf(0.0, float(enemy_data.get("armor_break_timer", 0.0)) - delta)
+		if float(enemy_data.hp) <= 0.0:
+			enemies[i] = enemy_data
+			_remove_enemy(i)
+			continue
+		enemies[i] = enemy_data
 		if str(enemy_data.get("type", "")) == "banner":
 			for ally_index in range(enemies.size()):
 				if ally_index == i:
@@ -2186,7 +2213,7 @@ func _update_enemies(delta: float) -> void:
 						status_label.text = "Spike trap hit a %s!" % str(enemy_data.type)
 					"tar_pit":
 						enemy_data.hp = float(enemy_data.hp) - 12.0
-						enemy_data.speed = float(enemy_data.speed) * 0.55
+						enemy_data.slow_timer = maxf(float(enemy_data.get("slow_timer", 0.0)), 5.0)
 						status_label.text = "Tar pit slowed a %s!" % str(enemy_data.type)
 					"wall":
 						enemy_data.speed = float(enemy_data.speed) * 0.62
@@ -2256,7 +2283,7 @@ func _update_enemies(delta: float) -> void:
 			var travel_direction := Vector3(offset.x, 0.0, offset.z)
 			if travel_direction.length_squared() > 0.001:
 				enemy_node.rotation.y = atan2(travel_direction.x, travel_direction.z)
-			enemy_node.position += offset.normalized() * float(enemy_data.speed) * delta
+			enemy_node.position += offset.normalized() * float(enemy_data.speed) * (0.48 if float(enemy_data.get("slow_timer", 0.0)) > 0.0 else 1.0) * delta
 
 
 func _get_repair_material_cost(base_cost: int) -> int:
@@ -2438,10 +2465,10 @@ func _update_towers(delta: float) -> void:
 				target_index = enemy_index
 		if target_index >= 0:
 			var damage: float = float(stats.damage) * float(relic_tower_damage) * float(technology_system.multiplier("tower_damage")) * (1.0 + 0.25 * float(level - 1))
-			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed))
+			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed), str(entry.type))
 			tower_cooldowns[i] = float(stats.interval) * pow(0.92, float(level - 1))
 
-func _spawn_projectile(from: Vector3, target: Node3D, damage: float, speed: float) -> void:
+func _spawn_projectile(from: Vector3, target: Node3D, damage: float, speed: float, effect: String = "") -> void:
 	var shot := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.14
@@ -2454,7 +2481,7 @@ func _spawn_projectile(from: Vector3, target: Node3D, damage: float, speed: floa
 	shot.material_override = material
 	shot.position = from
 	add_child(shot)
-	projectiles.append({"node": shot, "target": target, "damage": damage, "speed": speed})
+	projectiles.append({"node": shot, "target": target, "damage": damage, "speed": speed, "effect": effect})
 
 func _update_projectiles(delta: float) -> void:
 	for i in range(projectiles.size() - 1, -1, -1):
@@ -2482,6 +2509,8 @@ func _update_projectiles(delta: float) -> void:
 				_spawn_impact_effect(aim, Color(1.0, 0.64, 0.25), 0.7)
 				var enemy_data: Dictionary = enemies[target_index]
 				enemy_data.hp = float(enemy_data.hp) - damage
+				if str(shot_data.get("effect", "")) == "ballista":
+					enemy_data.armor_break_timer = maxf(float(enemy_data.get("armor_break_timer", 0.0)), 3.0)
 				enemies[target_index] = enemy_data
 				if float(enemy_data.hp) <= 0.0:
 					_remove_enemy(target_index)
