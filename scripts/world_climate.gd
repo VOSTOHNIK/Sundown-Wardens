@@ -167,7 +167,7 @@ func get_season_id() -> String:
 	return str(get_season().id)
 
 func get_weather() -> Dictionary:
-	return WEATHER.get(weather_id, WEATHER.clear)
+	return WEATHER.get(weather_id, WEATHER["clear"])
 
 func get_weather_title() -> String:
 	return str(get_weather().title)
@@ -236,7 +236,7 @@ func get_forecast_text() -> String:
 	var pieces: Array[String] = []
 	for index in range(weather_forecast.size()):
 		var forecast_id := weather_forecast[index]
-		var forecast_data: Dictionary = WEATHER.get(forecast_id, WEATHER.clear)
+		var forecast_data: Dictionary = WEATHER.get(forecast_id, WEATHER["clear"])
 		pieces.append("%d. %s" % [index + 1, str(forecast_data.title)])
 	return " • ".join(pieces)
 
