@@ -31,6 +31,7 @@ var weather_timer := 0.0
 var weather_duration := 36.0
 var weather_change_count := 0
 var climate_seed := 0
+var rng := RandomNumberGenerator.new()
 var last_weather_id := "clear"
 var seasonal_history: Array[String] = []
 var day_events: Array[String] = []
@@ -47,7 +48,12 @@ var visibility := 1.0
 var season_transition_pending := false
 
 func _init(seed_value: int = 0) -> void:
-	climate_seed = seed_value if seed_value != 0 else randi_range(10000, 99999999)
+	if seed_value != 0:
+		climate_seed = seed_value
+		rng.seed = climate_seed
+	else:
+		rng.randomize()
+		climate_seed = int(rng.seed)
 	_seed_forecast()
 
 func advance(delta: float) -> Dictionary:
@@ -87,7 +93,7 @@ func advance(delta: float) -> Dictionary:
 func _change_weather() -> void:
 	last_weather_id = weather_id
 	weather_timer = 0.0
-	weather_duration = randf_range(WEATHER_MIN_DURATION, WEATHER_MAX_DURATION)
+	weather_duration = rng.randf_range(WEATHER_MIN_DURATION, WEATHER_MAX_DURATION)
 	var candidates: Array[String] = []
 	for key in WEATHER.keys():
 		if str(key) != weather_id:
@@ -128,7 +134,7 @@ func _weighted_pick(options: Array[String], weights: Array[float]) -> String:
 		total += maxf(0.0, weight)
 	if total <= 0.0 or options.is_empty():
 		return "clear"
-	var roll := randf() * total
+	var roll := rng.randf() * total
 	for index in range(options.size()):
 		roll -= maxf(0.0, weights[index])
 		if roll <= 0.0:
@@ -141,7 +147,7 @@ func _seed_forecast() -> void:
 	for key in WEATHER.keys():
 		options.append(str(key))
 	for index in range(3):
-		var candidate := options[randi_range(0, options.size() - 1)]
+		var candidate := options[rng.randi_range(0, options.size() - 1)]
 		weather_forecast.append(candidate)
 
 func _update_environment_readouts() -> void:
@@ -416,6 +422,7 @@ func reset() -> void:
 
 func save_state() -> Dictionary:
 	return {
+		"climate_seed":climate_seed,
 		"day":day,
 		"season_index":season_index,
 		"day_progress":day_progress,
@@ -437,6 +444,10 @@ func save_state() -> Dictionary:
 	}
 
 func load_state(data: Dictionary) -> void:
+	climate_seed = int(data.get("climate_seed", climate_seed))
+	if climate_seed == 0:
+		climate_seed = 10001
+	rng.seed = climate_seed
 	day = maxi(1, int(data.get("day", 1)))
 	season_index = posmod(int(data.get("season_index", int(floor(float(day - 1) / float(SEASON_LENGTH))))), SEASONS.size())
 	day_progress = clampf(float(data.get("day_progress", 0.0)), 0.0, DAY_LENGTH)
