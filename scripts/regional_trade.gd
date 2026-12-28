@@ -1124,3 +1124,13 @@ func get_trade_snapshot_for_ui() -> Dictionary:
 		"alerts":get_all_warnings(),
 		"recommendations":get_trade_recommendations()
 	}
+
+
+func get_caravan_risk_summary() -> String:
+	if caravans.is_empty():
+		return "No caravans on the road."
+	var high_risk := 0
+	for caravan in caravans:
+		if float(caravan.get("risk", 0.0)) >= 0.2:
+			high_risk += 1
+	return "%d caravan(s) traveling • %d high-risk" % [caravans.size(), high_risk]
