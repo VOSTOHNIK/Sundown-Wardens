@@ -2097,8 +2097,8 @@ func _make_building_visual(kind: String, level: int) -> Node3D:
 		pennant.material_override = pennant_mat
 		pennant.position = Vector3(0.0, -0.22, 0.18)
 		pennant_pivot.add_child(pennant)
-	
-	root.set_meta("pennant", pennant_pivot)
+		root.set_meta("pennant", pennant_pivot)
+
 	_add_building_details(root, kind, level)
 	return root
 
