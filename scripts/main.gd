@@ -65,6 +65,7 @@ var threat_summary_label: Label
 var threat_wall_label: Label
 var threat_gate_label: Label
 var threat_order_label: Label
+var resource_value_labels: Array[Label] = []
 var core_node: Node3D
 var projectiles: Array[Dictionary] = []
 var building_info_label: Label
@@ -524,6 +525,29 @@ func _create_ui() -> void:
 	ui_label.add_theme_font_size_override("font_size", 14)
 	ui_label.add_theme_color_override("font_color", Color(0.91, 0.88, 0.77))
 	top_row.add_child(ui_label)
+	ui_label.visible = false
+	var resource_strip := HBoxContainer.new()
+	resource_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	resource_strip.add_theme_constant_override("separation", 6)
+	top_row.add_child(resource_strip)
+	for resource_spec in [["wood", "🪵", "WOOD"], ["stone", "🪨", "STONE"], ["gold", "🪙", "GOLD"], ["food", "🍖", "FOOD"], ["iron", "⚙", "IRON"]]:
+		var resource_card := PanelContainer.new()
+		resource_card.custom_minimum_size = Vector2(76, 48)
+		resource_strip.add_child(resource_card)
+		var resource_stack := VBoxContainer.new()
+		resource_stack.add_theme_constant_override("separation", 0)
+		resource_card.add_child(resource_stack)
+		var resource_caption := Label.new()
+		resource_caption.text = "%s  %s" % [str(resource_spec[1]), str(resource_spec[2])]
+		resource_caption.add_theme_font_size_override("font_size", 8)
+		resource_caption.add_theme_color_override("font_color", Color(0.69, 0.70, 0.61))
+		resource_stack.add_child(resource_caption)
+		var resource_value := Label.new()
+		resource_value.text = "0"
+		resource_value.add_theme_font_size_override("font_size", 16)
+		resource_value.add_theme_color_override("font_color", Color(0.96, 0.88, 0.68))
+		resource_stack.add_child(resource_value)
+		resource_value_labels.append(resource_value)
 	var command_stack := VBoxContainer.new()
 	command_stack.add_theme_constant_override("separation", 2)
 	top_row.add_child(command_stack)
@@ -3192,6 +3216,9 @@ func _update_ui() -> void:
 			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
 			objective_label.text = "📜 %d/%d  %s  %d/%d" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), campaign_objective_progress, int(current_objective.target)]
 	ui_label.text = "🪵  %d     🪨  %d     🪙  %d     🍖  %d     ⚙  %d     │     🏘  %d     ⚔  %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size()]
+	var resource_keys := ["wood", "stone", "gold", "food", "iron"]
+	for resource_index in range(min(resource_value_labels.size(), resource_keys.size())):
+		resource_value_labels[resource_index].text = str(resources[resource_keys[resource_index]])
 	if threat_summary_label != null:
 		threat_summary_label.text = "WAVE  %02d\n%s" % [wave_number, "UNDER ATTACK" if not enemies.is_empty() else "FRONT QUIET"]
 	if threat_wall_label != null:
