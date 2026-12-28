@@ -1007,11 +1007,11 @@ func _create_ui() -> void:
 		var unit_card := Button.new()
 		unit_card.custom_minimum_size = Vector2(104, 76)
 		unit_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		unit_card.text = "%s\n🍖%d  ⚙%d  🪙%d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
+		unit_card.text = "%s\nF %d   I %d   G %d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
 		unit_card.icon = load("res://assets/ui/units/%s.svg" % str(unit_key))
 		unit_card.expand_icon = true
 		unit_card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold)]
+		unit_card.tooltip_text = "%s\nFood %d • Iron %d • Gold %d\nHealth %.0f • Damage %.0f • Range %.1f" % [str(unit_cost.title), int(unit_cost.food), int(unit_cost.iron), int(unit_cost.gold), float(unit_cost.hp), float(unit_cost.damage), float(unit_cost.range)]
 		unit_card.add_theme_font_size_override("font_size", 12)
 		unit_card.pressed.connect(_on_recruit_card_pressed.bind(recruit_option.item_count - 1))
 		recruit_card_grid.add_child(unit_card)
@@ -1093,13 +1093,13 @@ func _create_ui() -> void:
 	gate_health_label = Label.new()
 	repairs_row.add_child(gate_health_label)
 	var repair_gate_button := Button.new()
-	repair_gate_button.text = "REPAIR GATE  ·  30🪵 25🪨"
+	repair_gate_button.text = "REPAIR GATE  ·  30 WOOD / 25 STONE"
 	repair_gate_button.pressed.connect(_repair_gate)
 	repairs_row.add_child(repair_gate_button)
 	wall_health_label = Label.new()
 	repairs_row.add_child(wall_health_label)
 	var repair_wall_button := Button.new()
-	repair_wall_button.text = "REPAIR WALL  ·  8🪵 12🪨"
+	repair_wall_button.text = "REPAIR WALL  ·  8 WOOD / 12 STONE"
 	repair_wall_button.pressed.connect(_repair_wall)
 	repairs_row.add_child(repair_wall_button)
 	castle_health_label = Label.new()
@@ -1108,6 +1108,21 @@ func _create_ui() -> void:
 	garrison_heading.text = "GARRISON ORDERS"
 	garrison_heading.add_theme_font_size_override("font_size", 10)
 	hud_siege_panel.add_child(garrison_heading)
+	var garrison_actions := HBoxContainer.new()
+	garrison_actions.add_theme_constant_override("separation", 6)
+	hud_siege_panel.add_child(garrison_actions)
+	var rally_button := Button.new()
+	rally_button.text = "RALLY TO GATE"
+	rally_button.tooltip_text = "Move the entire garrison into a defensive formation inside the main gate."
+	rally_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rally_button.pressed.connect(_rally_garrison)
+	garrison_actions.add_child(rally_button)
+	var hold_button := Button.new()
+	hold_button.text = "HOLD POSITIONS"
+	hold_button.tooltip_text = "Cancel movement orders and hold every soldier at their current position."
+	hold_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hold_button.pressed.connect(_hold_garrison)
+	garrison_actions.add_child(hold_button)
 	combat_label.text = "WAVE STATUS"
 	hud_council_panel = ScrollContainer.new()
 	hud_council_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1756,8 +1771,14 @@ func _set_resolution(index: int) -> void:
 func _add_build_button(parent: GridContainer, key: String, title: String) -> void:
 	var button := Button.new()
 	var data: Dictionary = BUILDINGS[key]
-	button.text = "%s\n%dW / %dS" % [title, data.wood, data.stone]
-	button.custom_minimum_size = Vector2(122, 48)
+	button.text = "%s\nW %d   S %d   G %d" % [title, int(data.wood), int(data.stone), int(data.gold)]
+	button.custom_minimum_size = Vector2(122, 58)
+	button.tooltip_text = "%s\nCost: %d wood, %d stone, %d gold\nCategory: %s" % [title, int(data.wood), int(data.stone), int(data.gold), str(data.kind).capitalize()]
+	var building_icon_path := "res://assets/ui/buildings/%s.svg" % key
+	if ResourceLoader.exists(building_icon_path):
+		button.icon = load(building_icon_path)
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.pressed.connect(_select_building.bind(key))
 	parent.add_child(button)
 	build_buttons[key] = button
@@ -3577,6 +3598,38 @@ func _issue_army_order() -> void:
 	status_label.text = "Army order issued: %d soldiers." % selected_soldiers.size()
 	_update_ui()
 
+func _rally_garrison() -> void:
+	if soldiers.is_empty():
+		status_label.text = "The garrison is empty. Recruit soldiers at the barracks first."
+		return
+	for soldier_index in range(soldiers.size()):
+		var soldier_data: Dictionary = soldiers[soldier_index]
+		var column := soldier_index % 4
+		var row := int(soldier_index / 4)
+		var rally_position := Vector3(-3.5 - float(column) * 0.9, 0.0, -5.5 + float(row) * 1.55)
+		soldier_data.order = "move"
+		soldier_data.order_position = rally_position
+		soldier_data.formation_offset = Vector3.ZERO
+		soldiers[soldier_index] = soldier_data
+	status_label.text = "Garrison rally ordered: %d soldiers are moving to the inner gate line." % soldiers.size()
+	_update_ui()
+
+
+func _hold_garrison() -> void:
+	if soldiers.is_empty():
+		status_label.text = "There are no soldiers to command."
+		return
+	for soldier_index in range(soldiers.size()):
+		var soldier_data: Dictionary = soldiers[soldier_index]
+		soldier_data.erase("order_position")
+		soldier_data.erase("formation_offset")
+		soldier_data.order = "guard"
+		soldier_data.moving = false
+		soldiers[soldier_index] = soldier_data
+	status_label.text = "Hold position order issued to the entire garrison."
+	_update_ui()
+
+
 func _upgrade_selected() -> void:
 	if selected_index < 0 or selected_index >= buildings.size(): return
 	var entry: Dictionary = buildings[selected_index]
@@ -3992,7 +4045,7 @@ func _update_ui() -> void:
 		gate_health_bar.value = gate_hp
 		keep_health_bar.value = core_health
 	if threat_order_label != null:
-		threat_order_label.text = "ENEMIES: %d\nGARRISON: %d / 32\nKEEP: %d / 100" % [enemies.size(), soldiers.size(), core_health]
+		threat_order_label.text = "ENEMY UNITS: %d\nGARRISON: %d / 32\nKEEP: %d / 100\nBREACH TARGET: %d" % [enemies.size(), soldiers.size(), core_health, breach_target_y]
 	if technology_status_label != null:
 		var selected_technology := ""
 		if technology_option != null and technology_option.selected >= 0 and technology_option.selected < technology_option.item_count:
