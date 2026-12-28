@@ -842,3 +842,280 @@ func validate_state() -> Array[String]:
 	if trade_level != clampi(1 + int(floor(float(trade_xp) / 100.0)), 1, 5):
 		issues.append("Trade rank is out of sync with experience.")
 	return issues
+
+
+func get_route_rankings_text() -> String:
+	var lines: Array[String] = ["TRADE ROUTE RANKINGS"]
+	for index in range(get_route_rankings().size()):
+		var entry: Dictionary = get_route_rankings()[index]
+		lines.append("%d. %s • efficiency %.2f • risk %.0f%%" % [index + 1,str(entry.name),float(entry.efficiency),float(entry.danger) * 100.0])
+	return "\n".join(lines)
+
+func get_contract_board_text() -> String:
+	var lines: Array[String] = ["AVAILABLE CONTRACTS"]
+	for entry in get_contract_catalog():
+		lines.append("%s — %d %s → %d gold / %.0fs" % [str(entry.title),int(entry.quantity),str(entry.resource),int(entry.reward),float(entry.duration)])
+	return "\n".join(lines)
+
+func get_active_contract_report() -> String:
+	if active_contracts.is_empty():
+		return "No active trade contracts."
+	var lines: Array[String] = ["ACTIVE CONTRACTS"]
+	for contract in active_contracts:
+		lines.append(get_contract_status_text(contract))
+	return "\n".join(lines)
+
+func get_caravan_report() -> String:
+	if caravans.is_empty():
+		return "No caravans on the road."
+	var lines: Array[String] = ["CARAVAN REGISTER"]
+	for caravan in caravans:
+		lines.append("%s • %s • ETA %.0fs • risk %.0f%%" % [str(caravan.title),str(caravan.route),get_caravan_eta(caravan),float(caravan.risk)*100.0])
+	return "\n".join(lines)
+
+func get_storage_report() -> String:
+	var lines: Array[String] = ["WAREHOUSE REGISTER"]
+	for resource_id in RESOURCE_IDS:
+		lines.append("%s: %d / %d reserved" % [resource_id.capitalize(),int(inventory[resource_id]),int(reserved[resource_id])])
+	lines.append("Capacity: %d / %d (%d%%)" % [get_total_stock(),capacity,get_inventory_fill_percent()])
+	lines.append("Overflow lost: %d" % _get_total_overflow())
+	lines.append("Spoiled food: %d" % spoilage_total)
+	return "\n".join(lines)
+
+func _get_total_overflow() -> int:
+	var total := 0
+	for resource_id in RESOURCE_IDS:
+		total += int(overflow_lost.get(resource_id, 0))
+	return total
+
+func get_economy_dashboard() -> Dictionary:
+	return {
+		"grade":get_economy_grade(),
+		"score":get_economy_score(),
+		"reputation":route_reputation,
+		"level":trade_level,
+		"experience":trade_xp,
+		"storage":get_total_stock(),
+		"capacity":capacity,
+		"storage_ratio":get_storage_pressure(),
+		"active_contracts":active_contracts.size(),
+		"caravans":caravans.size(),
+		"success_rate":get_contract_completion_rate(),
+		"daily_volume":get_daily_trade_volume(),
+		"daily_gold":daily_gold_delta
+	}
+
+func get_resource_flow_report() -> String:
+	var lines: Array[String] = ["DAILY RESOURCE FLOW"]
+	for resource_id in RESOURCE_IDS:
+		lines.append("%s  +%d / -%d / net %+d" % [resource_id.capitalize(),int(daily_imports.get(resource_id,0)),int(daily_exports.get(resource_id,0)),get_net_trade_balance(resource_id)])
+	return "\n".join(lines)
+
+func get_resource_balance_report() -> String:
+	var lines: Array[String] = ["STOCK BALANCE"]
+	for resource_id in RESOURCE_IDS:
+		var stock := int(inventory.get(resource_id,0))
+		var held := int(reserved.get(resource_id,0))
+		var threshold := int(ALERT_THRESHOLDS.get(resource_id,0))
+		var state := "LOW" if stock - held <= threshold else "OK"
+		lines.append("%s %d available • %s" % [resource_id.capitalize(),stock-held,state])
+	return "\n".join(lines)
+
+func get_trade_history_report() -> String:
+	var lines: Array[String] = ["RECENT LEDGER"]
+	for entry in get_ledger(8):
+		lines.append("%s %s %d %s • %s" % [str(entry.direction).to_upper(),str(entry.resource),int(entry.amount),str(entry.reason),str(int(entry.time))])
+	return "\n".join(lines)
+
+func get_contract_board_entry(contract_id: String) -> Dictionary:
+	if not CONTRACTS.has(contract_id):
+		return {}
+	var entry: Dictionary = CONTRACTS[contract_id].duplicate(true)
+	entry.id = contract_id
+	entry.accepted = false
+	for active in active_contracts:
+		if str(active.get("id","")) == contract_id:
+			entry.accepted = true
+	return entry
+
+func get_contract_available(contract_id: String) -> bool:
+	if not CONTRACTS.has(contract_id) or active_contracts.size() >= 3:
+		return false
+	for active in active_contracts:
+		if str(active.get("id","")) == contract_id:
+			return false
+	return true
+
+func get_contract_affordability(contract_id: String) -> bool:
+	if not CONTRACTS.has(contract_id):
+		return false
+	var contract: Dictionary = CONTRACTS[contract_id]
+	return get_available(str(contract.resource)) >= int(contract.quantity)
+
+func get_contract_acceptance_report(contract_id: String) -> String:
+	var entry := get_contract_board_entry(contract_id)
+	if entry.is_empty():
+		return "Contract not found."
+	if not get_contract_available(contract_id):
+		return "Contract unavailable or trade office is full."
+	var resource_id := str(entry.resource)
+	var enough := get_contract_affordability(contract_id)
+	return "%s • %d %s required • %d gold reward • %s" % [str(entry.title),int(entry.quantity),resource_id,int(entry.reward),"stock ready" if enough else "stock short"]
+
+func get_caravan_manifest(caravan_id: int) -> Dictionary:
+	var caravan := get_caravan_by_id(caravan_id)
+	if caravan.is_empty():
+		return {}
+	return {"id":caravan_id,"route":caravan.route,"cargo":caravan.resource,"quantity":caravan.quantity,"risk":caravan.risk,"eta":get_caravan_eta(caravan)}
+
+func get_route_availability_report() -> String:
+	var lines: Array[String] = ["ROAD AVAILABILITY"]
+	for route_name in ROUTE_NAMES:
+		var route: Dictionary = route_status[route_name]
+		lines.append("%s • %s • %s" % [route_name,"OPEN" if route.open else "CLOSED",get_route_danger_title(route_name)])
+	return "\n".join(lines)
+
+func get_route_safety_bonus(route_name: String) -> float:
+	if not route_status.has(route_name):
+		return 0.0
+	return clampf(route_reputation / 200.0 + (0.08 if trade_perks.has("escorts") else 0.0),0.0,0.65)
+
+func get_effective_route_risk(route_name: String) -> float:
+	return clampf(get_route_risk(route_name) - get_route_safety_bonus(route_name),0.01,0.95)
+
+func get_route_travel_time(route_name: String) -> float:
+	return 48.0 * get_route_travel_modifier(route_name)
+
+func get_trade_office_status() -> String:
+	return "%s • Level %d • Reputation %.0f • %d XP" % [get_trade_level_title(),trade_level,route_reputation,trade_xp]
+
+func get_trade_office_capacity_text() -> String:
+	return "%d / %d storage • %d active contracts • %d caravans" % [get_total_stock(),capacity,active_contracts.size(),caravans.size()]
+
+func get_market_price_change(resource_id: String) -> float:
+	return get_market_price(resource_id) - float(BASE_PRICES.get(resource_id,1.0))
+
+func get_market_price_change_percent(resource_id: String) -> float:
+	var base := float(BASE_PRICES.get(resource_id,1.0))
+	return get_market_price_change(resource_id) / maxf(0.01,base) * 100.0
+
+func get_market_price_description(resource_id: String) -> String:
+	var change := get_market_price_change_percent(resource_id)
+	if change >= 15.0:
+		return "High demand"
+	if change <= -15.0:
+		return "Oversupplied"
+	return "Balanced market"
+
+func get_market_price_report() -> String:
+	var lines: Array[String] = ["MARKET PRICE REPORT"]
+	for resource_id in RESOURCE_IDS:
+		lines.append("%s ×%.2f • %+0.1f%% • %s" % [resource_id.capitalize(),get_market_price(resource_id),get_market_price_change_percent(resource_id),get_market_price_description(resource_id)])
+	return "\n".join(lines)
+
+func get_resource_export_advice(resource_id: String) -> String:
+	if not RESOURCE_IDS.has(resource_id):
+		return "Unknown resource."
+	var stock := get_available(resource_id)
+	var threshold := int(ALERT_THRESHOLDS[resource_id])
+	if stock <= threshold:
+		return "Do not export: reserves are below the safety threshold."
+	if stock >= int(float(capacity) * 0.25):
+		return "Surplus available: exports can be considered."
+	return "Maintain current reserves before exporting."
+
+func get_resource_import_advice(resource_id: String) -> String:
+	if not RESOURCE_IDS.has(resource_id):
+		return "Unknown resource."
+	if get_resource_shortage(resource_id):
+		return "Priority import recommended."
+	if get_resource_surplus(resource_id):
+		return "No urgent import required."
+	return "Import only if a contract or construction project requires it."
+
+func get_best_export_resource() -> String:
+	var best := ""
+	var best_value := 0.0
+	for resource_id in RESOURCE_IDS:
+		if resource_id == "gold":
+			continue
+		var surplus := get_available(resource_id) - int(ALERT_THRESHOLDS[resource_id])
+		var value := float(surplus) * get_market_price(resource_id)
+		if surplus > 0 and value > best_value:
+			best = resource_id
+			best_value = value
+	return best
+
+func get_best_import_resource() -> String:
+	var best := ""
+	var worst_ratio := INF
+	for resource_id in RESOURCE_IDS:
+		var ratio := float(get_available(resource_id)) / maxf(1.0,float(ALERT_THRESHOLDS[resource_id]))
+		if ratio < worst_ratio:
+			worst_ratio = ratio
+			best = resource_id
+	return best
+
+func get_trade_recommendations() -> Array[String]:
+	var recommendations: Array[String] = []
+	var import_target := get_best_import_resource()
+	var export_target := get_best_export_resource()
+	if not import_target.is_empty():
+		recommendations.append(get_resource_import_advice(import_target))
+	if not export_target.is_empty():
+		recommendations.append(get_resource_export_advice(export_target))
+	recommendations.append(get_route_recommendation())
+	if get_storage_pressure() > 0.85:
+		recommendations.append("Storage pressure is high; upgrade warehouses.")
+	return recommendations
+
+func get_trade_recommendation_text() -> String:
+	return "\n".join(get_trade_recommendations())
+
+func get_trade_achievement_progress() -> Dictionary:
+	return {
+		"first_contract":completed_contracts.size() >= 1,
+		"five_contracts":completed_contracts.size() >= 5,
+		"ten_caravans":caravan_sequence >= 10,
+		"trusted_routes":route_reputation >= 75.0,
+		"master_merchant":trade_level >= 5,
+		"full_warehouse":get_storage_pressure() >= 0.95
+	}
+
+func get_trade_achievement_count() -> int:
+	var count := 0
+	for achieved in get_trade_achievement_progress().values():
+		if bool(achieved):
+			count += 1
+	return count
+
+func get_trade_statistics_text() -> String:
+	var stats := get_all_statistics()
+	return "Trade rank %d • Reputation %.0f\nContracts %.0f%% • Volume %d\nSpoilage %d • Overflow %d" % [trade_level,route_reputation,float(stats.contract_success)*100.0,int(stats.volume),spoilage_total,_get_total_overflow()]
+
+func get_trade_save_version() -> int:
+	return 1
+
+func migrate_legacy_state(data: Dictionary) -> Dictionary:
+	var migrated := data.duplicate(true)
+	if not migrated.has("capacity"):
+		migrated.capacity = 500
+	if not migrated.has("market_index"):
+		migrated.market_index = BASE_PRICES.duplicate(true)
+	if not migrated.has("route_status"):
+		migrated.route_status = {}
+	if not migrated.has("trade_level"):
+		migrated.trade_level = 1
+	return migrated
+
+func get_trade_snapshot_for_ui() -> Dictionary:
+	return {
+		"office":get_trade_office_status(),
+		"storage":get_trade_office_capacity_text(),
+		"market":get_market_snapshot(),
+		"routes":get_all_route_status(),
+		"contracts":get_active_contracts(),
+		"caravans":get_all_caravans(),
+		"alerts":get_all_warnings(),
+		"recommendations":get_trade_recommendations()
+	}
