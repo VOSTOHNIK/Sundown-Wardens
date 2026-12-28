@@ -1770,18 +1770,23 @@ func _update_enemies(delta: float) -> void:
 			enemy_node.position += offset.normalized() * float(enemy_data.speed) * delta
 
 
+func _get_repair_material_cost(base_cost: int) -> int:
+	return maxi(1, int(ceil(float(base_cost) * technology_system.multiplier("repair_cost"))))
+
 func _repair_gate() -> void:
 	if gate_hp >= GATE_MAX_HP:
 		status_label.text = "The main gate is already fully repaired."
 		return
-	if int(resources.wood) < 30 or int(resources.stone) < 25:
-		status_label.text = "Gate repair requires 30 wood and 25 stone."
+	var wood_cost := _get_repair_material_cost(30)
+	var stone_cost := _get_repair_material_cost(25)
+	if int(resources.wood) < wood_cost or int(resources.stone) < stone_cost:
+		status_label.text = "Gate repair requires %d wood and %d stone." % [wood_cost, stone_cost]
 		return
-	resources.wood -= 30
-	resources.stone -= 25
+	resources.wood -= wood_cost
+	resources.stone -= stone_cost
 	gate_hp = minf(GATE_MAX_HP, gate_hp + 180.0)
 	_refresh_gate_visual()
-	status_label.text = "Main gate repaired to %d HP." % int(gate_hp)
+	status_label.text = "Main gate repaired to %d HP. Materials used: %d wood / %d stone." % [int(gate_hp), wood_cost, stone_cost]
 	_record_objective_progress("repair")
 	_update_ui()
 
@@ -1797,14 +1802,16 @@ func _repair_wall() -> void:
 	if selected_y < 0:
 		status_label.text = "The wall is already fully repaired."
 		return
-	if int(resources.wood) < 8 or int(resources.stone) < 12:
-		status_label.text = "Wall repair requires 8 wood and 12 stone."
+	var wood_cost := _get_repair_material_cost(8)
+	var stone_cost := _get_repair_material_cost(12)
+	if int(resources.wood) < wood_cost or int(resources.stone) < stone_cost:
+		status_label.text = "Wall repair requires %d wood and %d stone." % [wood_cost, stone_cost]
 		return
-	resources.wood -= 8
-	resources.stone -= 12
+	resources.wood -= wood_cost
+	resources.stone -= stone_cost
 	var repaired_hp := minf(WALL_SEGMENT_MAX_HP, lowest_hp + 120.0)
 	_set_wall_segment_hp(selected_y, repaired_hp)
-	status_label.text = "Wall segment %d repaired to %d / %d HP." % [selected_y, int(repaired_hp), int(WALL_SEGMENT_MAX_HP)]
+	status_label.text = "Wall segment %d repaired to %d / %d HP. Materials used: %d wood / %d stone." % [selected_y, int(repaired_hp), int(WALL_SEGMENT_MAX_HP), wood_cost, stone_cost]
 	_record_objective_progress("repair")
 	_update_ui()
 
