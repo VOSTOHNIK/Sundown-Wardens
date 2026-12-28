@@ -1,6 +1,13 @@
-# Sundown Wardens — Prototype 1.0
+# Sundown Wardens — Prototype 1.1
 
 Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
+
+## New in 1.1 — Castle Assault & Outer Defenses
+- Enemy routes now pass through the selected breach point and continue into the settlement toward the Castle Keep, rather than ending at the inner edge of the map.
+- The Castle Keep health is displayed separately and included in save files.
+- Outer Barricades, Spike Traps and Tar Pits can be built in the wilderness outside the wall. Defensive obstacles are no longer restricted to the settlement side.
+- Outer Barricades slow enemies that pass close to them; Tar Pits damage and heavily slow the first enemy that crosses them; Spike Traps deal a large one-time burst of damage.
+- Placement rules separate inner settlement construction from outer defensive construction.
 
 ## New in 1.0 — Expanded Enemy Roster
 - Armored raiders appear from wave 4: they have substantially more health and move more slowly.
@@ -42,7 +49,7 @@ Godot 4.8 • Isometric 3D • Original strategy / tower-defense prototype.
 
 ## Validation
 - The GitHub project structure has been repaired on the `development` branch: the configured main scene and its script now exist at the paths referenced by `project.godot` and `main.tscn`.
-- Prototype 0.7 and 0.8 were confirmed running by the user in Godot 4.8. Prototype 0.9 added wall repairs; Prototype 1.0 expands the enemy roster and needs a fresh runtime check.
+- Prototype 0.7, 0.8 and 1.0 were confirmed running by the user in Godot 4.8. Prototype 1.1 adds castle-directed assaults and outer defenses and needs a fresh runtime check.
 
 ## Controls
 WASD/arrows move camera; mouse wheel zoom; click build button then ground to place; click structure to select; Upgrade selected; Sell selected; Esc pause/cancel. Speed x1–x5 controls simulation.
