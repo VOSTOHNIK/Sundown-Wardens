@@ -1,5 +1,4 @@
 extends RefCounted
-class_name SettlementCouncil
 
 const POLICY_DATA := {
 	"none":{"title":"No active edict","description":"The council has issued no special order.","duration":0.0,"cost":{},"effects":{}},
