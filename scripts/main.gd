@@ -895,6 +895,10 @@ func _create_ui() -> void:
 	intel_rule_two.custom_minimum_size = Vector2(0, 1)
 	intel_rule_two.color = Color(0.36, 0.34, 0.27, 0.9)
 	intel_column.add_child(intel_rule_two)
+	var keep_health_caption := Label.new()
+	keep_health_caption.text = "CASTLE KEEP INTEGRITY"
+	keep_health_caption.add_theme_font_size_override("font_size", 10)
+	intel_column.add_child(keep_health_caption)
 	keep_health_bar = ProgressBar.new()
 	keep_health_bar.custom_minimum_size = Vector2(0, 10)
 	keep_health_bar.max_value = 100.0
@@ -975,7 +979,8 @@ func _create_ui() -> void:
 	build_option.visible = false
 	hud_build_panel.add_child(build_option)
 	build_card_grid = GridContainer.new()
-	build_card_grid.columns = 7
+	var hud_width := get_viewport().get_visible_rect().size.x
+	build_card_grid.columns = 6 if hud_width >= 1500.0 else 4
 	build_card_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	build_card_grid.add_theme_constant_override("h_separation", 7)
 	build_card_grid.add_theme_constant_override("v_separation", 5)
@@ -996,7 +1001,7 @@ func _create_ui() -> void:
 	recruit_option.visible = false
 	hud_army_panel.add_child(recruit_option)
 	recruit_card_grid = GridContainer.new()
-	recruit_card_grid.columns = 6
+	recruit_card_grid.columns = 6 if hud_width >= 1500.0 else 4
 	recruit_card_grid.add_theme_constant_override("h_separation", 7)
 	recruit_card_grid.add_theme_constant_override("v_separation", 5)
 	hud_army_panel.add_child(recruit_card_grid)
@@ -1201,6 +1206,7 @@ func _create_ui() -> void:
 	footer.add_theme_font_size_override("font_size", 9)
 	footer.add_theme_color_override("font_color", Color(0.65, 0.69, 0.62))
 	ui_root.add_child(footer)
+	side_tabs.current_tab = 0
 	_show_hud_tab("BUILD")
 
 
