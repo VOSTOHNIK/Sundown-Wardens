@@ -233,7 +233,7 @@ func _apply_spoilage(delta: float, climate: RefCounted) -> void:
 	var rate := 0.000018
 	if climate.get_season_id() == "winter":
 		rate *= 0.45
-	if climate.get_weather_id() == "heatwave":
+	if str(climate.get("weather_id")) == "heatwave":
 		rate *= 2.5
 	if trade_perks.has("preservation"):
 		rate *= 0.55
