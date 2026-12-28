@@ -417,18 +417,63 @@ func _create_lighting() -> void:
 	world_env.environment = environment
 	add_child(world_env)
 
+func _apply_strategy_ui_theme(layer: CanvasLayer) -> void:
+	var theme := Theme.new()
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.075, 0.085, 0.078, 0.96)
+	panel_style.border_color = Color(0.48, 0.39, 0.23, 0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(7)
+	panel_style.content_margin_left = 12.0
+	panel_style.content_margin_right = 12.0
+	panel_style.content_margin_top = 9.0
+	panel_style.content_margin_bottom = 9.0
+	var button_normal := StyleBoxFlat.new()
+	button_normal.bg_color = Color(0.16, 0.18, 0.15, 0.98)
+	button_normal.border_color = Color(0.39, 0.34, 0.24)
+	button_normal.set_border_width_all(1)
+	button_normal.set_corner_radius_all(4)
+	button_normal.content_margin_left = 10.0
+	button_normal.content_margin_right = 10.0
+	button_normal.content_margin_top = 7.0
+	button_normal.content_margin_bottom = 7.0
+	var button_hover := button_normal.duplicate() as StyleBoxFlat
+	button_hover.bg_color = Color(0.25, 0.25, 0.18, 1.0)
+	button_hover.border_color = Color(0.75, 0.59, 0.31)
+	var button_pressed := button_normal.duplicate() as StyleBoxFlat
+	button_pressed.bg_color = Color(0.34, 0.27, 0.16, 1.0)
+	button_pressed.border_color = Color(0.88, 0.69, 0.36)
+	theme.set_stylebox("panel", "Panel", panel_style)
+	theme.set_stylebox("normal", "Button", button_normal)
+	theme.set_stylebox("hover", "Button", button_hover)
+	theme.set_stylebox("pressed", "Button", button_pressed)
+	theme.set_stylebox("focus", "Button", button_hover)
+	theme.set_stylebox("normal", "OptionButton", button_normal)
+	theme.set_stylebox("hover", "OptionButton", button_hover)
+	theme.set_stylebox("pressed", "OptionButton", button_pressed)
+	theme.set_color("font_color", "Label", Color(0.84, 0.84, 0.75))
+	theme.set_color("font_color", "Button", Color(0.91, 0.87, 0.74))
+	theme.set_color("font_hover_color", "Button", Color(1.0, 0.91, 0.67))
+	theme.set_color("font_pressed_color", "Button", Color(1.0, 0.96, 0.82))
+	theme.set_color("font_color", "OptionButton", Color(0.91, 0.87, 0.74))
+	theme.set_font_size("font_size", "Button", 13)
+	theme.set_font_size("font_size", "OptionButton", 13)
+	layer.theme = theme
+
+
 func _create_ui() -> void:
 	var layer := CanvasLayer.new()
 	hud_layer = layer
 	layer.layer = 5
 	add_child(layer)
+	_apply_strategy_ui_theme(layer)
 	var resource_panel := PanelContainer.new()
 	resource_panel.anchor_left = 0.5
 	resource_panel.anchor_right = 0.5
-	resource_panel.offset_left = -390
-	resource_panel.offset_right = 390
-	resource_panel.offset_top = 12
-	resource_panel.offset_bottom = 78
+	resource_panel.offset_left = -520
+	resource_panel.offset_right = 520
+	resource_panel.offset_top = 10
+	resource_panel.offset_bottom = 72
 	layer.add_child(resource_panel)
 	var resource_margin := MarginContainer.new()
 	resource_margin.add_theme_constant_override("margin_left", 12)
@@ -441,12 +486,19 @@ func _create_ui() -> void:
 	ui_label.add_theme_font_size_override("font_size", 15)
 	resource_margin.add_child(ui_label)
 	var dock := PanelContainer.new()
-	dock.position = Vector2(16, 94)
-	dock.custom_minimum_size = Vector2(340, 0)
-	dock.size = Vector2(340, 610)
+	dock.anchor_left = 0.5
+	dock.anchor_right = 0.5
+	dock.anchor_top = 1.0
+	dock.anchor_bottom = 1.0
+	dock.offset_left = -520
+	dock.offset_right = 520
+	dock.offset_top = -330
+	dock.offset_bottom = -12
+	dock.custom_minimum_size = Vector2(1040, 0)
 	layer.add_child(dock)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(320, 580)
+	scroll.custom_minimum_size = Vector2(1010, 290)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	dock.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 7)
