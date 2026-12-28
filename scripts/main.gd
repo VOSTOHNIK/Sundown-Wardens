@@ -124,6 +124,9 @@ func _ready() -> void:
 	_create_menu()
 	_create_ghost()
 	_create_core()
+	# Apply the default construction selection only after every UI control and the ghost exist.
+	if is_instance_valid(build_option) and build_option.item_count > 0:
+		_on_build_option_selected(build_option.selected)
 	_update_camera()
 	_update_ui()
 
@@ -531,7 +534,10 @@ func _on_build_category_selected(index: int) -> void:
 	# Military category) immediately enters placement mode.
 	if build_option.item_count > 0:
 		build_option.select(0)
-		_on_build_option_selected(0)
+		# During _create_ui(), the remaining HUD controls and placement ghost
+		# have not been created yet. Defer activation until _ready() completes.
+		if is_instance_valid(ghost):
+			_on_build_option_selected(0)
 	else:
 		placing_type = ""
 		if is_instance_valid(ghost):
