@@ -2676,8 +2676,8 @@ func _load_game() -> void:
 		if wall_y < loaded_wall_hp.size():
 			restored_hp = clampf(float(loaded_wall_hp[wall_y]), 0.0, WALL_SEGMENT_MAX_HP)
 		_set_wall_segment_hp(wall_y, restored_hp)
-\twave_number = int(parsed.get("wave_number", 0))
-\ttechnology_system.load_state(parsed.get("researched_technologies", []))
+	wave_number = int(parsed.get("wave_number", 0))
+	technology_system.load_state(parsed.get("researched_technologies", []))
 	population = clampi(int(parsed.get("population", 8)), 0, 500)
 	population_growth_timer = clampf(float(parsed.get("population_growth_timer", 0.0)), 0.0, 30.0)
 	starvation_cycles = clampi(int(parsed.get("starvation_cycles", 0)), 0, 3)
