@@ -96,6 +96,9 @@ var soldiers: Array[Dictionary] = []
 var soldier_cooldowns: Dictionary = {}
 var selected_soldiers: Array[int] = []
 var army_order_label: Label
+var objective_label: Label
+var campaign_objective_index := 0
+var campaign_objective_progress := 0
 var tower_priority_option: OptionButton
 var tower_target_priority := "closest"
 var reward_option: OptionButton
@@ -105,6 +108,14 @@ var relic_tower_damage := 1.0
 var relic_army_damage := 1.0
 var relic_income_bonus := 1.0
 var relic_names: Array[String] = []
+const CAMPAIGN_OBJECTIVES := [
+	{"event": "economy_build", "title": "Establish the Supply Line", "description": "Construct 2 economic buildings.", "target": 2, "wood": 25, "stone": 15, "gold": 5},
+	{"event": "recruit", "title": "Raise the Garrison", "description": "Recruit 3 soldiers at the barracks.", "target": 3, "wood": 15, "food": 25, "gold": 12},
+	{"event": "upgrade", "title": "Strengthen the Settlement", "description": "Upgrade buildings 2 times.", "target": 2, "wood": 35, "stone": 30, "gold": 10},
+	{"event": "wave_clear", "title": "Hold the Line", "description": "Defeat 2 complete enemy waves.", "target": 2, "wood": 30, "stone": 25, "food": 30, "gold": 20},
+	{"event": "repair", "title": "Restore the Defenses", "description": "Complete 2 wall or gate repairs.", "target": 2, "wood": 20, "stone": 20, "gold": 30}
+]
+
 const UNIT_DATA := {
 	"swordsman": {"title": "Swordsman", "food": 8, "iron": 0, "gold": 3, "hp": 110.0, "damage": 17.0, "range": 3.2, "interval": 0.9, "speed": 0.0},
 	"archer": {"title": "Archer", "food": 8, "iron": 0, "gold": 5, "hp": 65.0, "damage": 13.0, "range": 11.0, "interval": 1.15, "speed": 0.0},
@@ -447,6 +458,11 @@ func _create_ui() -> void:
 	build_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	build_hint.add_theme_font_size_override("font_size", 12)
 	column.add_child(build_hint)
+	objective_label = Label.new()
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	objective_label.add_theme_font_size_override("font_size", 12)
+	objective_label.add_theme_color_override("font_color", Color(0.92, 0.82, 0.55))
+	column.add_child(objective_label)
 	column.add_child(HSeparator.new())
 	selection_label = Label.new()
 	selection_label.text = "No building selected"
@@ -1002,6 +1018,7 @@ func _recruit_unit(unit_type: String) -> void:
 		_update_ui()
 		return
 	status_label.text = "%s recruited. Garrison: %d / 32." % [str(cost.title), soldiers.size()]
+	_record_objective_progress("recruit")
 	_update_ui()
 
 func _add_soldier(unit_type: String) -> void:
@@ -1683,6 +1700,7 @@ func _repair_gate() -> void:
 	gate_hp = minf(GATE_MAX_HP, gate_hp + 180.0)
 	_refresh_gate_visual()
 	status_label.text = "Main gate repaired to %d HP." % int(gate_hp)
+	_record_objective_progress("repair")
 	_update_ui()
 
 func _repair_wall() -> void:
@@ -1705,6 +1723,7 @@ func _repair_wall() -> void:
 	var repaired_hp := minf(WALL_SEGMENT_MAX_HP, lowest_hp + 120.0)
 	_set_wall_segment_hp(selected_y, repaired_hp)
 	status_label.text = "Wall segment %d repaired to %d / %d HP." % [selected_y, int(repaired_hp), int(WALL_SEGMENT_MAX_HP)]
+	_record_objective_progress("repair")
 	_update_ui()
 
 func _damage_core(amount: int) -> void:
@@ -1732,6 +1751,7 @@ func _remove_enemy(index: int) -> void:
 			reward_option.visible = true
 			reward_button.visible = true
 		status_label.text = "Wave %d defeated! Choose one battle relic. Reward: %d gold." % [wave_number, reward]
+		_record_objective_progress("wave_clear")
 	_update_ui()
 
 func _update_towers(delta: float) -> void:
@@ -1996,6 +2016,8 @@ func _place_building() -> void:
 	placed_cells[cell] = buildings.size() - 1
 	selected_index = buildings.size() - 1
 	status_label.text = "%s constructed." % BUILDINGS[placing_type].title
+	if str(BUILDINGS[placing_type].kind) in ["wood", "stone", "food", "iron", "gold"]:
+		_record_objective_progress("economy_build")
 	_update_ui()
 
 func _make_building_visual(kind: String, level: int) -> Node3D:
@@ -2342,6 +2364,7 @@ func _upgrade_selected() -> void:
 	entry.node = new_node
 	buildings[selected_index] = entry
 	status_label.text = "%s upgraded to level %d." % [BUILDINGS[entry.type].title, entry.level]
+	_record_objective_progress("upgrade")
 	_update_ui()
 
 func _produce_resources() -> void:
@@ -2376,7 +2399,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending}
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -2411,6 +2434,12 @@ func _load_game() -> void:
 			restored_hp = clampf(float(loaded_wall_hp[wall_y]), 0.0, WALL_SEGMENT_MAX_HP)
 		_set_wall_segment_hp(wall_y, restored_hp)
 	wave_number = int(parsed.get("wave_number", 0))
+	campaign_objective_index = clampi(int(parsed.get("campaign_objective_index", 0)), 0, CAMPAIGN_OBJECTIVES.size())
+	campaign_objective_progress = maxi(0, int(parsed.get("campaign_objective_progress", 0)))
+	if campaign_objective_index < CAMPAIGN_OBJECTIVES.size():
+		campaign_objective_progress = mini(campaign_objective_progress, int(CAMPAIGN_OBJECTIVES[campaign_objective_index].target))
+	else:
+		campaign_objective_progress = 0
 	tower_target_priority = str(parsed.get("tower_priority", "closest"))
 	if tower_priority_option != null:
 		var priority_index := ["closest", "strongest", "weakest", "fastest", "siege"].find(tower_target_priority)
@@ -2494,8 +2523,35 @@ func _sell_selected() -> void:
 	status_label.text = "Sold %s. Refund: %d wood / %d stone / %d gold." % [base.title, refund_wood, refund_stone, refund_gold]
 	_update_ui()
 
+func _record_objective_progress(event_name: String, amount: int = 1) -> void:
+	if campaign_objective_index >= CAMPAIGN_OBJECTIVES.size() or amount <= 0:
+		return
+	var objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
+	if str(objective.event) != event_name:
+		return
+	campaign_objective_progress += amount
+	var target := int(objective.target)
+	if campaign_objective_progress >= target:
+		for resource_name in ["wood", "stone", "gold", "food", "iron"]:
+			var reward_amount := int(objective.get(resource_name, 0))
+			if reward_amount > 0:
+				resources[resource_name] = int(resources.get(resource_name, 0)) + reward_amount
+		status_label.text = "Mandate complete: %s. Supplies delivered!" % str(objective.title)
+		campaign_objective_index += 1
+		campaign_objective_progress = 0
+		if campaign_objective_index >= CAMPAIGN_OBJECTIVES.size():
+			status_label.text += " The settlement has fulfilled the Warden's first charter."
+	_update_ui()
+
+
 func _update_ui() -> void:
 	if ui_label == null: return
+	if objective_label != null:
+		if campaign_objective_index >= CAMPAIGN_OBJECTIVES.size():
+			objective_label.text = "WARDEN'S CHARTER COMPLETE\nAll founding mandates have been fulfilled."
+		else:
+			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
+			objective_label.text = "WARDEN'S CHARTER  •  %d / %d\n%s\n%s  (%d / %d)" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), str(current_objective.description), campaign_objective_progress, int(current_objective.target)]
 	ui_label.text = "WOOD %d     STONE %d     GOLD %d     FOOD %d     IRON %d     |     BUILDINGS %d   ARMY %d   ENEMIES %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size(), enemies.size()]
 	if army_label != null:
 		army_label.text = "Garrison: %d / 32 soldiers   •   Upkeep: %d Food / 5 sec" % [soldiers.size(), int(ceil(float(soldiers.size()) * 0.25))]
