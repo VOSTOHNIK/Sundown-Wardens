@@ -2708,6 +2708,26 @@ func _add_building_details(root: Node3D, kind: String, level: int) -> void:
 			var platform := BoxMesh.new()
 			platform.size = Vector3(1.28, 0.16, 1.28)
 			_building_detail(root, platform, Vector3(0, 2.12 + 0.25 * float(level - 1), 0), timber)
+			var parapet_mat := StandardMaterial3D.new()
+			parapet_mat.albedo_color = Color(0.55, 0.53, 0.45)
+			for merlon_index in range(4):
+				var merlon := BoxMesh.new()
+				merlon.size = Vector3(0.22, 0.32, 0.24)
+				_building_detail(root, merlon, Vector3(-0.43 + float(merlon_index) * 0.29, 2.82 + 0.25 * float(level - 1), -0.52), parapet_mat)
+			for side in [-1.0, 1.0]:
+				var torch_stem := CylinderMesh.new()
+				torch_stem.top_radius = 0.035
+				torch_stem.bottom_radius = 0.05
+				torch_stem.height = 0.38
+				_building_detail(root, torch_stem, Vector3(side * 0.56, 2.42 + 0.25 * float(level - 1), 0.48), metal)
+				var flame := SphereMesh.new()
+				flame.radius = 0.11
+				flame.height = 0.22
+				var flame_mat := StandardMaterial3D.new()
+				flame_mat.albedo_color = Color(1.0, 0.55, 0.14)
+				flame_mat.emission_enabled = true
+				flame_mat.emission = Color(1.0, 0.22, 0.025)
+				_building_detail(root, flame, Vector3(side * 0.56, 2.68 + 0.25 * float(level - 1), 0.48), flame_mat)
 			if kind == "ballista_tower":
 				var frame := BoxMesh.new()
 				frame.size = Vector3(0.95, 0.12, 0.16)
@@ -2735,6 +2755,24 @@ func _add_building_details(root: Node3D, kind: String, level: int) -> void:
 			var entrance := BoxMesh.new()
 			entrance.size = Vector3(0.62, 0.72, 0.10)
 			_building_detail(root, entrance, Vector3(0, 0.48, 0.62), timber)
+			if kind == "quarry":
+				var cart_bed := BoxMesh.new()
+				cart_bed.size = Vector3(0.62, 0.16, 0.42)
+				_building_detail(root, cart_bed, Vector3(0.42, 0.28, 0.48), timber)
+				for wheel_side in [-1.0, 1.0]:
+					var wheel := TorusMesh.new()
+					wheel.inner_radius = 0.11
+					wheel.outer_radius = 0.17
+					_building_detail(root, wheel, Vector3(0.42, 0.22, 0.48 + wheel_side * 0.25), metal, Vector3(PI * 0.5, 0, 0))
+			else:
+				var forge_glow := SphereMesh.new()
+				forge_glow.radius = 0.16
+				forge_glow.height = 0.25
+				var forge_mat := StandardMaterial3D.new()
+				forge_mat.albedo_color = Color(1.0, 0.35, 0.08)
+				forge_mat.emission_enabled = true
+				forge_mat.emission = Color(0.85, 0.15, 0.015)
+				_building_detail(root, forge_glow, Vector3(0.45, 0.75, 0.68), forge_mat)
 		"farm":
 			var crop_mat := StandardMaterial3D.new()
 			crop_mat.albedo_color = Color(0.40, 0.48, 0.18)
@@ -2756,6 +2794,20 @@ func _add_building_details(root: Node3D, kind: String, level: int) -> void:
 				var window_mesh := BoxMesh.new()
 				window_mesh.size = Vector3(0.28, 0.26, 0.06)
 				_building_detail(root, window_mesh, Vector3(side * 0.48, 0.92, 0.69), metal)
+			var chimney := BoxMesh.new()
+			chimney.size = Vector3(0.26, 0.78, 0.28)
+			_building_detail(root, chimney, Vector3(0.48, 1.70, -0.36), stone)
+			var chimney_cap := BoxMesh.new()
+			chimney_cap.size = Vector3(0.36, 0.10, 0.38)
+			_building_detail(root, chimney_cap, Vector3(0.48, 2.12, -0.36), timber)
+			var lamp := SphereMesh.new()
+			lamp.radius = 0.09
+			lamp.height = 0.16
+			var lamp_mat := StandardMaterial3D.new()
+			lamp_mat.albedo_color = Color(1.0, 0.72, 0.30)
+			lamp_mat.emission_enabled = true
+			lamp_mat.emission = Color(0.75, 0.32, 0.06)
+			_building_detail(root, lamp, Vector3(0.28, 0.78, 0.78), lamp_mat)
 		"market":
 			for side in [-1.0, 1.0]:
 				var post_mesh := CylinderMesh.new()
@@ -2766,6 +2818,12 @@ func _add_building_details(root: Node3D, kind: String, level: int) -> void:
 			var awning := BoxMesh.new()
 			awning.size = Vector3(1.55, 0.12, 1.15)
 			_building_detail(root, awning, Vector3(0, 1.48, 0.15), cloth, Vector3(-0.12, 0, 0))
+			for stripe_index in range(5):
+				var stripe := BoxMesh.new()
+				stripe.size = Vector3(0.18, 0.035, 1.13)
+				var stripe_mat := StandardMaterial3D.new()
+				stripe_mat.albedo_color = Color(0.84, 0.70, 0.43) if stripe_index % 2 == 0 else Color(0.43, 0.16, 0.12)
+				_building_detail(root, stripe, Vector3(-0.62 + float(stripe_index) * 0.31, 1.55, 0.15), stripe_mat, Vector3(-0.12, 0, 0))
 			for i in range(3):
 				var crate := BoxMesh.new()
 				crate.size = Vector3(0.28, 0.28, 0.28)
@@ -2777,6 +2835,24 @@ func _add_building_details(root: Node3D, kind: String, level: int) -> void:
 			var chimney := BoxMesh.new()
 			chimney.size = Vector3(0.25, 0.75, 0.25)
 			_building_detail(root, chimney, Vector3(0.55, 1.75, -0.35), stone)
+			var shield_mat := StandardMaterial3D.new()
+			shield_mat.albedo_color = Color(0.48, 0.20, 0.13)
+			for side in [-1.0, 1.0]:
+				var shield := PrismMesh.new()
+				shield.size = Vector3(0.42, 0.50, 0.13)
+				_building_detail(root, shield, Vector3(side * 0.58, 0.92, 0.73), shield_mat)
+				var shield_boss := SphereMesh.new()
+				shield_boss.radius = 0.07
+				shield_boss.height = 0.10
+				_building_detail(root, shield_boss, Vector3(side * 0.58, 0.94, 0.82), metal)
+			var standard_pole := CylinderMesh.new()
+			standard_pole.top_radius = 0.025
+			standard_pole.bottom_radius = 0.04
+			standard_pole.height = 1.15
+			_building_detail(root, standard_pole, Vector3(-0.72, 1.55, -0.35), metal)
+			var standard_cloth := BoxMesh.new()
+			standard_cloth.size = Vector3(0.42, 0.58, 0.06)
+			_building_detail(root, standard_cloth, Vector3(-0.72, 2.05, -0.35), cloth)
 		"wall":
 			for side in [-1.0, 1.0]:
 				var stake := BoxMesh.new()
