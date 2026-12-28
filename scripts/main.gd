@@ -2811,7 +2811,7 @@ func _update_ui() -> void:
 		if technology_option != null and technology_option.selected >= 0 and technology_option.selected < technology_option.item_count:
 			selected_technology = str(technology_option.get_item_metadata(technology_option.selected))
 		var selected_status := technology_system.get_status(selected_technology) if not selected_technology.is_empty() else "Choose a research project."
-		technology_status_label.text = "%s\n%s\n%s" % [technology_system.get_summary(), technology_system.get_title(selected_technology), selected_status]
+		technology_status_label.text = "%s\n%s\n%s\n%s" % [technology_system.get_summary(), technology_system.get_title(selected_technology), technology_system.get_details(selected_technology), selected_status]
 	if population_label != null:
 		var housing := _get_housing_capacity()
 		population_label.text = "SETTLEMENT  •  %d / %d residents\nWorkers: %d / %d jobs filled  •  Unemployed: %d\nFood demand: %d per 5 sec  •  Growth: %s" % [population, housing, employed_workers, available_jobs, maxi(0, population - employed_workers), int(ceil(float(population) / 10.0)), "ready" if population < housing and resources.food >= 20 else "needs housing / food"]
