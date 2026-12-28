@@ -1,0 +1,1288 @@
+extends Node3D
+
+const GRID_SIZE := 32
+const CELL_SIZE := 2.0
+const WORLD_HALF := GRID_SIZE * CELL_SIZE * 0.5
+const MIN_ZOOM := 12.0
+const MAX_ZOOM := 42.0
+const SAVE_PATH := "user://sundown_wardens_save.json"
+
+const BUILDINGS := {
+	"watchtower": {"title": "Watchtower", "wood": 30, "stone": 15, "gold": 0, "kind": "defense"},
+	"archer_tower": {"title": "Archer Tower", "wood": 42, "stone": 18, "gold": 5, "kind": "defense"},
+	"ballista_tower": {"title": "Ballista Tower", "wood": 35, "stone": 38, "gold": 12, "kind": "defense"},
+	"lumber_camp": {"title": "Lumber Camp", "wood": 20, "stone": 5, "gold": 0, "kind": "wood"},
+	"quarry": {"title": "Quarry", "wood": 20, "stone": 10, "gold": 0, "kind": "stone"},
+	"wall": {"title": "Wall", "wood": 8, "stone": 12, "gold": 0, "kind": "wall"}
+}
+
+const TOWER_STATS := {
+	"watchtower": {"damage": 18.0, "range": 12.0, "interval": 1.1, "projectile_speed": 15.0, "role": "Balanced"},
+	"archer_tower": {"damage": 9.0, "range": 11.0, "interval": 0.55, "projectile_speed": 19.0, "role": "Rapid fire"},
+	"ballista_tower": {"damage": 38.0, "range": 16.0, "interval": 2.2, "projectile_speed": 22.0, "role": "Heavy hitter"}
+}
+
+var camera: Camera3D
+var camera_target := Vector3.ZERO
+var camera_distance := 25.0
+var placing_type := ""
+var placed_cells: Dictionary = {}
+var buildings: Array[Dictionary] = []
+var ghost: MeshInstance3D
+var ui_label: Label
+var hint_label: Label
+var selection_label: Label
+var status_label: Label
+var build_buttons: Dictionary = {}
+var selected_index := -1
+var resources := {"wood": 120, "stone": 90, "gold": 35}
+var elapsed := 0.0
+var ground_material: StandardMaterial3D
+var ghost_material: StandardMaterial3D
+var enemies: Array[Dictionary] = []
+var core_health := 100
+var wave_number := 0
+var wave_active := false
+var wave_spawn_left := 0
+var wave_spawn_timer := 0.0
+var tower_cooldowns: Dictionary = {}
+var combat_label: Label
+var core_node: Node3D
+var projectiles: Array[Dictionary] = []
+var building_info_label: Label
+var wave_spawn_index := 0
+var game_started := false
+var pause_menu_open := false
+var hud_layer: CanvasLayer
+var menu_layer: CanvasLayer
+var menu_root: Control
+var menu_title: Label
+var menu_buttons_box: VBoxContainer
+var settings_box: VBoxContainer
+var master_volume_slider: HSlider
+var fullscreen_toggle: CheckButton
+var resolution_option: OptionButton
+var credits_label: Label
+var credits_back_button: Button
+var speed_label: Label
+var game_speed := 1.0
+var generated_route: Array[Vector3] = []
+var route_visuals: Array[Node3D] = []
+var route_seed := 0
+var enemy_animation_time := 0.0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_create_world()
+	_create_camera()
+	_create_lighting()
+	_create_ui()
+	_create_menu()
+	_create_ghost()
+	_create_core()
+	_update_camera()
+	_update_ui()
+
+func _create_world() -> void:
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(GRID_SIZE * CELL_SIZE, GRID_SIZE * CELL_SIZE)
+	ground.mesh = plane
+	ground.position.y = -0.08
+	ground_material = StandardMaterial3D.new()
+	ground_material.albedo_color = Color(0.16, 0.22, 0.19)
+	ground_material.roughness = 1.0
+	ground.material_override = ground_material
+	add_child(ground)
+
+	var lines := ImmediateMesh.new()
+	lines.surface_begin(Mesh.PRIMITIVE_LINES, _make_unshaded(Color(0.31, 0.39, 0.34)))
+	for i in range(GRID_SIZE + 1):
+		var p := -WORLD_HALF + float(i) * CELL_SIZE
+		lines.surface_add_vertex(Vector3(p, 0.005, -WORLD_HALF))
+		lines.surface_add_vertex(Vector3(p, 0.005, WORLD_HALF))
+		lines.surface_add_vertex(Vector3(-WORLD_HALF, 0.005, p))
+		lines.surface_add_vertex(Vector3(WORLD_HALF, 0.005, p))
+	lines.surface_end()
+	var grid_mesh := MeshInstance3D.new()
+	grid_mesh.mesh = lines
+	add_child(grid_mesh)
+
+	var border := MeshInstance3D.new()
+	var border_mesh := BoxMesh.new()
+	border_mesh.size = Vector3(GRID_SIZE * CELL_SIZE + 0.4, 0.25, GRID_SIZE * CELL_SIZE + 0.4)
+	border.mesh = border_mesh
+	border.position.y = -0.22
+	var border_mat := StandardMaterial3D.new()
+	border_mat.albedo_color = Color(0.09, 0.12, 0.11)
+	border.material_override = border_mat
+	add_child(border)
+
+func _make_unshaded(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = color
+	return material
+
+func _create_camera() -> void:
+	camera = Camera3D.new()
+	camera.name = "IsometricCamera"
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = camera_distance
+	camera.position = Vector3(18, 22, 18)
+	add_child(camera)
+
+func _create_lighting() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -35, 0)
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	add_child(sun)
+	var world_env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.055, 0.09, 0.13)
+	sky_mat.sky_horizon_color = Color(0.22, 0.25, 0.22)
+	sky_mat.ground_bottom_color = Color(0.035, 0.045, 0.04)
+	sky_mat.ground_horizon_color = Color(0.17, 0.19, 0.17)
+	sky.sky_material = sky_mat
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.55, 0.61, 0.58)
+	environment.ambient_light_energy = 0.55
+	world_env.environment = environment
+	add_child(world_env)
+
+func _create_ui() -> void:
+	var layer := CanvasLayer.new()
+	hud_layer = layer
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(16, 16)
+	panel.custom_minimum_size = Vector2(405, 0)
+	layer.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 5)
+	panel.add_child(column)
+
+	ui_label = Label.new()
+	ui_label.add_theme_font_size_override("font_size", 17)
+	column.add_child(ui_label)
+
+	var heading := Label.new()
+	heading.text = "CONSTRUCTION"
+	heading.add_theme_font_size_override("font_size", 13)
+	column.add_child(heading)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	column.add_child(grid)
+	_add_build_button(grid, "watchtower", "Watchtower")
+	_add_build_button(grid, "archer_tower", "Archer Tower")
+	_add_build_button(grid, "ballista_tower", "Ballista")
+	_add_build_button(grid, "lumber_camp", "Lumber Camp")
+	_add_build_button(grid, "quarry", "Quarry")
+	_add_build_button(grid, "wall", "Wall")
+
+	selection_label = Label.new()
+	selection_label.text = "No building selected"
+	column.add_child(selection_label)
+	building_info_label = Label.new()
+	building_info_label.text = "Select a tower to inspect its combat statistics."
+	building_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	building_info_label.add_theme_font_size_override("font_size", 12)
+	column.add_child(building_info_label)
+	var actions := HBoxContainer.new()
+	column.add_child(actions)
+	var upgrade_button := Button.new()
+	upgrade_button.text = "Upgrade selected"
+	upgrade_button.pressed.connect(_upgrade_selected)
+	actions.add_child(upgrade_button)
+	var sell_button := Button.new()
+	sell_button.text = "Sell selected"
+	sell_button.pressed.connect(_sell_selected)
+	actions.add_child(sell_button)
+	var cancel_button := Button.new()
+	cancel_button.text = "Cancel build"
+	cancel_button.pressed.connect(_cancel_build)
+	actions.add_child(cancel_button)
+
+	var save_row := HBoxContainer.new()
+	column.add_child(save_row)
+	var save_button := Button.new()
+	save_button.text = "Save"
+	save_button.pressed.connect(_save_game)
+	save_row.add_child(save_button)
+	var load_button := Button.new()
+	load_button.text = "Load"
+	load_button.pressed.connect(_load_game)
+	save_row.add_child(load_button)
+
+	status_label = Label.new()
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(status_label)
+	hint_label = Label.new()
+	hint_label.text = "WASD / arrows: move • Wheel: zoom\nClick: place/select • Esc: cancel\nSelect a tower to view its stats. Towers fire visible projectiles."
+	hint_label.add_theme_font_size_override("font_size", 12)
+	column.add_child(hint_label)
+
+	var combat_row := HBoxContainer.new()
+	column.add_child(combat_row)
+	var wave_button := Button.new()
+	wave_button.text = "Start next wave"
+	wave_button.pressed.connect(_start_wave)
+	combat_row.add_child(wave_button)
+	combat_label = Label.new()
+	combat_label.text = "Wave 0 • Core: 100 HP"
+	combat_row.add_child(combat_label)
+	var speed_row := HBoxContainer.new()
+	column.add_child(speed_row)
+	var speed_caption := Label.new()
+	speed_caption.text = "Game speed:"
+	speed_row.add_child(speed_caption)
+	for speed_value in [1.0, 2.0, 3.0, 4.0, 5.0]:
+		var speed_button := Button.new()
+		speed_button.text = "x%d" % int(speed_value)
+		speed_button.pressed.connect(_set_game_speed.bind(speed_value))
+		speed_row.add_child(speed_button)
+	speed_label = Label.new()
+	speed_label.text = "Current: x1"
+	speed_row.add_child(speed_label)
+
+	var footer := Label.new()
+	footer.text = "SUNDOWN WARDENS  •  PROTOTYPE 0.6"
+	footer.position = Vector2(16, 872)
+	footer.add_theme_font_size_override("font_size", 12)
+	footer.add_theme_color_override("font_color", Color(0.75, 0.79, 0.72))
+	layer.add_child(footer)
+
+func _create_menu() -> void:
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 20
+	menu_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(menu_layer)
+	menu_root = Control.new()
+	menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_root.process_mode = Node.PROCESS_MODE_ALWAYS
+	menu_layer.add_child(menu_root)
+	var shade := ColorRect.new()
+	shade.color = Color(0.025, 0.045, 0.05, 0.92)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_root.add_child(shade)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(430, 0)
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 30)
+	margin.add_theme_constant_override("margin_right", 30)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 28)
+	panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+
+	menu_title = Label.new()
+	menu_title.text = "S U N D O W N   W A R D E N S"
+	menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_title.add_theme_font_size_override("font_size", 25)
+	menu_title.add_theme_color_override("font_color", Color(0.86, 0.78, 0.57))
+	column.add_child(menu_title)
+
+	var subtitle := Label.new()
+	subtitle.text = "THE LAST LIGHT OF THE FRONTIER"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_color_override("font_color", Color(0.63, 0.69, 0.64))
+	column.add_child(subtitle)
+
+	menu_buttons_box = VBoxContainer.new()
+	menu_buttons_box.add_theme_constant_override("separation", 8)
+	column.add_child(menu_buttons_box)
+	_menu_button(menu_buttons_box, "Continue", _menu_continue)
+	_menu_button(menu_buttons_box, "New settlement", _menu_new_game)
+	_menu_button(menu_buttons_box, "Load game", _menu_load)
+	_menu_button(menu_buttons_box, "Settings", _menu_settings)
+	_menu_button(menu_buttons_box, "Credits", _menu_credits)
+	_menu_button(menu_buttons_box, "Quit", _menu_quit)
+
+	settings_box = VBoxContainer.new()
+	settings_box.visible = false
+	settings_box.add_theme_constant_override("separation", 8)
+	column.add_child(settings_box)
+	var settings_heading := Label.new()
+	settings_heading.text = "SETTINGS"
+	settings_heading.add_theme_font_size_override("font_size", 18)
+	settings_box.add_child(settings_heading)
+	var volume_label := Label.new()
+	volume_label.text = "Master volume"
+	settings_box.add_child(volume_label)
+	master_volume_slider = HSlider.new()
+	master_volume_slider.min_value = 0.0
+	master_volume_slider.max_value = 1.0
+	master_volume_slider.step = 0.05
+	master_volume_slider.value = db_to_linear(AudioServer.get_bus_volume_db(0))
+	master_volume_slider.value_changed.connect(_set_master_volume)
+	settings_box.add_child(master_volume_slider)
+	fullscreen_toggle = CheckButton.new()
+	fullscreen_toggle.text = "Fullscreen"
+	fullscreen_toggle.button_pressed = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	fullscreen_toggle.toggled.connect(_set_fullscreen)
+	settings_box.add_child(fullscreen_toggle)
+	var resolution_label := Label.new()
+	resolution_label.text = "Window resolution"
+	settings_box.add_child(resolution_label)
+	resolution_option = OptionButton.new()
+	resolution_option.add_item("1280 × 720", 0)
+	resolution_option.add_item("1600 × 900", 1)
+	resolution_option.add_item("1920 × 1080", 2)
+	resolution_option.item_selected.connect(_set_resolution)
+	resolution_option.select(0)
+	settings_box.add_child(resolution_option)
+	_menu_button(settings_box, "Back", _menu_back_from_settings)
+	credits_label = Label.new()
+	credits_label.text = "Sundown Wardens\\nOriginal indie strategy prototype\\nGodot 4.8\\nOriginal code and placeholder art"
+	credits_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	credits_label.visible = false
+	column.add_child(credits_label)
+	credits_back_button = Button.new()
+	credits_back_button.text = "Back"
+	credits_back_button.custom_minimum_size = Vector2(330, 42)
+	credits_back_button.pressed.connect(_menu_back_from_credits)
+	credits_back_button.visible = false
+	column.add_child(credits_back_button)
+
+	menu_root.visible = true
+	hud_layer.visible = false
+
+func _menu_button(parent: Control, caption: String, callback: Callable) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(330, 42)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(callback)
+	parent.add_child(button)
+
+func _show_menu(title: String, paused: bool) -> void:
+	pause_menu_open = paused
+	menu_title.text = title
+	menu_buttons_box.visible = true
+	settings_box.visible = false
+	credits_label.visible = false
+	credits_back_button.visible = false
+	menu_root.visible = true
+	hud_layer.visible = false
+	if paused:
+		get_tree().paused = true
+	else:
+		get_tree().paused = false
+
+func _menu_continue() -> void:
+	game_started = true
+	pause_menu_open = false
+	get_tree().paused = false
+	menu_root.visible = false
+	hud_layer.visible = true
+
+func _menu_new_game() -> void:
+	get_tree().paused = false
+	for entry in buildings:
+		var old_node: Node3D = entry.node
+		if is_instance_valid(old_node):
+			old_node.queue_free()
+	for enemy_data in enemies:
+		var old_enemy: Node3D = enemy_data.node
+		if is_instance_valid(old_enemy):
+			old_enemy.queue_free()
+	for shot_data in projectiles:
+		var old_shot: Node3D = shot_data.node
+		if is_instance_valid(old_shot):
+			old_shot.queue_free()
+	buildings.clear()
+	enemies.clear()
+	projectiles.clear()
+	placed_cells.clear()
+	tower_cooldowns.clear()
+	selected_index = -1
+	placing_type = ""
+	game_speed = 1.0
+	if speed_label != null: speed_label.text = "Current: x1"
+	_clear_route_visuals()
+	_generate_random_route()
+	resources = {"wood": 120, "stone": 90, "gold": 35}
+	core_health = 100
+	wave_number = 0
+	wave_active = false
+	wave_spawn_left = 0
+	wave_spawn_index = 0
+	status_label.text = "A new settlement awaits."
+	game_started = true
+	_menu_continue()
+	_update_ui()
+
+func _menu_load() -> void:
+	get_tree().paused = false
+	_load_game()
+	if status_label.text == "Save loaded.":
+		game_started = true
+		_menu_continue()
+	else:
+		menu_title.text = "NO SAVE FOUND"
+		menu_buttons_box.visible = true
+
+func _menu_settings() -> void:
+	menu_buttons_box.visible = false
+	settings_box.visible = true
+	credits_label.visible = false
+	credits_back_button.visible = false
+
+func _menu_back_from_settings() -> void:
+	settings_box.visible = false
+	menu_buttons_box.visible = true
+
+func _menu_credits() -> void:
+	menu_title.text = "CREDITS"
+	menu_buttons_box.visible = false
+	settings_box.visible = false
+	credits_label.visible = true
+	credits_back_button.visible = true
+
+func _menu_back_from_credits() -> void:
+	credits_label.visible = false
+	credits_back_button.visible = false
+	menu_title.text = "S U N D O W N   W A R D E N S"
+	menu_buttons_box.visible = true
+
+func _menu_quit() -> void:
+	get_tree().quit()
+
+func _set_master_volume(value: float) -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.001)))
+
+func _set_fullscreen(enabled: bool) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if enabled else DisplayServer.WINDOW_MODE_WINDOWED)
+
+func _set_resolution(index: int) -> void:
+	var sizes := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
+	if index >= 0 and index < sizes.size():
+		DisplayServer.window_set_size(sizes[index])
+
+func _add_build_button(parent: GridContainer, key: String, title: String) -> void:
+	var button := Button.new()
+	var data: Dictionary = BUILDINGS[key]
+	button.text = "%s\n%dW / %dS" % [title, data.wood, data.stone]
+	button.custom_minimum_size = Vector2(122, 48)
+	button.pressed.connect(_select_building.bind(key))
+	parent.add_child(button)
+	build_buttons[key] = button
+
+func _create_core() -> void:
+	core_node = Node3D.new()
+	core_node.name = "SettlementCore"
+	var plinth := MeshInstance3D.new()
+	var plinth_mesh := CylinderMesh.new()
+	plinth_mesh.top_radius = 1.8
+	plinth_mesh.bottom_radius = 2.0
+	plinth_mesh.height = 0.65
+	plinth.mesh = plinth_mesh
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color(0.35, 0.38, 0.34)
+	plinth.material_override = stone_mat
+	plinth.position.y = 0.32
+	core_node.add_child(plinth)
+	var keep := MeshInstance3D.new()
+	var keep_mesh := BoxMesh.new()
+	keep_mesh.size = Vector3(1.7, 2.5, 1.7)
+	keep.mesh = keep_mesh
+	keep.position.y = 1.55
+	var keep_mat := StandardMaterial3D.new()
+	keep_mat.albedo_color = Color(0.48, 0.39, 0.27)
+	keep.material_override = keep_mat
+	core_node.add_child(keep)
+	var roof := MeshInstance3D.new()
+	var roof_mesh := PrismMesh.new()
+	roof_mesh.size = Vector3(2.2, 1.0, 2.2)
+	roof.mesh = roof_mesh
+	roof.position.y = 3.25
+	var roof_mat := StandardMaterial3D.new()
+	roof_mat.albedo_color = Color(0.28, 0.16, 0.13)
+	roof.material_override = roof_mat
+	core_node.add_child(roof)
+	core_node.position = Vector3.ZERO
+	add_child(core_node)
+
+func _start_wave() -> void:
+	if wave_active or core_health <= 0:
+		return
+	wave_number += 1
+	wave_active = true
+	wave_spawn_left = 4 + wave_number * 2
+	wave_spawn_timer = 0.25
+	status_label.text = "Wave %d is approaching!" % wave_number
+	_update_ui()
+
+func _update_wave_spawning(delta: float) -> void:
+	if not wave_active:
+		return
+	if wave_spawn_left <= 0:
+		return
+	wave_spawn_timer -= delta
+	if wave_spawn_timer <= 0.0:
+		_spawn_enemy()
+		wave_spawn_left -= 1
+		wave_spawn_timer = maxf(0.65, 1.5 - float(wave_number) * 0.04)
+
+func _spawn_enemy() -> void:
+	var enemy_type := "raider"
+	var cycle := wave_spawn_index % 6
+	if wave_number >= 2 and cycle == 2:
+		enemy_type = "runner"
+	elif wave_number >= 3 and cycle == 4:
+		enemy_type = "brute"
+	wave_spawn_index += 1
+	var enemy := Node3D.new()
+	enemy.name = enemy_type.capitalize()
+	var hp := 42.0 + float(wave_number - 1) * 10.0
+	var speed := 2.0 + minf(float(wave_number) * 0.05, 0.7)
+	var color := Color(0.34, 0.39, 0.27)
+	var body_scale := Vector3(0.72, 0.9, 0.48)
+	match enemy_type:
+		"runner":
+			hp *= 0.58
+			speed *= 1.75
+			color = Color(0.68, 0.43, 0.18)
+			body_scale = Vector3(0.52, 0.72, 0.4)
+		"brute":
+			hp *= 2.8
+			speed *= 0.58
+			color = Color(0.27, 0.25, 0.34)
+			body_scale = Vector3(1.05, 1.12, 0.72)
+		_:
+			body_scale = Vector3(0.72, 0.9, 0.48)
+	var monster_parts := _make_monster_model(enemy, color, body_scale, enemy_type)
+
+	var hp_back := MeshInstance3D.new()
+	var back_mesh := BoxMesh.new()
+	back_mesh.size = Vector3(1.15, 0.11, 0.08)
+	hp_back.mesh = back_mesh
+	var model_height := body_scale.y * 2.2
+	hp_back.position = Vector3(0, model_height + 0.35, 0)
+	hp_back.material_override = _make_unshaded(Color(0.16, 0.08, 0.07))
+	enemy.add_child(hp_back)
+	var hp_fill := MeshInstance3D.new()
+	var fill_mesh := BoxMesh.new()
+	fill_mesh.size = Vector3(1.1, 0.075, 0.09)
+	hp_fill.mesh = fill_mesh
+	hp_fill.position = Vector3(0, model_height + 0.36, 0)
+	hp_fill.material_override = _make_unshaded(Color(0.25, 0.82, 0.34))
+	enemy.add_child(hp_fill)
+
+	var route := _enemy_path_points()
+	enemy.position = route[0]
+	add_child(enemy)
+	enemies.append({"node": enemy, "hp": hp, "max_hp": hp, "speed": speed, "path_index": 1, "path": route.duplicate(), "type": enemy_type, "hp_bar": hp_fill, "parts": monster_parts, "torso_base_y": monster_parts.torso.position.y})
+
+func _make_monster_model(root: Node3D, color: Color, body_scale: Vector3, enemy_type: String) -> Dictionary:
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = color
+	skin.roughness = 0.92
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = color.darkened(0.38)
+	var eye_mat := StandardMaterial3D.new()
+	eye_mat.albedo_color = Color(1.0, 0.55, 0.16)
+	eye_mat.emission_enabled = true
+	eye_mat.emission = Color(0.55, 0.16, 0.025)
+
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = body_scale.x * 0.48
+	torso_mesh.height = body_scale.y * 1.65
+	torso.mesh = torso_mesh
+	torso.position.y = body_scale.y * 0.92
+	torso.material_override = skin
+	root.add_child(torso)
+
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = body_scale.x * 0.36
+	head_mesh.height = body_scale.x * 0.72
+	head.mesh = head_mesh
+	head.position = Vector3(0, body_scale.y * 1.9, 0)
+	head.material_override = skin
+	root.add_child(head)
+
+	for side in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.075 if enemy_type != "brute" else 0.11
+		eye.mesh = eye_mesh
+		eye.position = Vector3(side * body_scale.x * 0.16, body_scale.y * 1.95, body_scale.z * 0.34)
+		eye.material_override = eye_mat
+		root.add_child(eye)
+
+	var arms: Array[Node3D] = []
+	for side in [-1.0, 1.0]:
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.15 if enemy_type != "brute" else 0.24
+		arm_mesh.height = body_scale.y * 0.95
+		arm.mesh = arm_mesh
+		arm.position = Vector3(side * body_scale.x * 0.72, body_scale.y * 0.9, 0)
+		arm.rotation.z = side * -0.22
+		arm.material_override = dark
+		root.add_child(arm)
+		arms.append(arm)
+
+	var legs: Array[Node3D] = []
+	for side in [-1.0, 1.0]:
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.17 if enemy_type != "brute" else 0.25
+		leg_mesh.height = body_scale.y * 0.72
+		leg.mesh = leg_mesh
+		leg.position = Vector3(side * body_scale.x * 0.27, body_scale.y * 0.28, 0)
+		leg.material_override = dark
+		root.add_child(leg)
+		legs.append(leg)
+
+	return {"torso": torso, "head": head, "arms": arms, "legs": legs, "phase": randf() * TAU}
+
+func _animate_enemies() -> void:
+	for enemy_data in enemies:
+		var parts: Dictionary = enemy_data.get("parts", {})
+		if parts.is_empty():
+			continue
+		var phase := enemy_animation_time * (8.5 if enemy_data.type == "runner" else 5.0) + float(parts.phase)
+		var swing := sin(phase) * (0.62 if enemy_data.type == "runner" else 0.38)
+		var bob := absf(cos(phase)) * 0.10
+		var torso: Node3D = parts.torso
+		var head: Node3D = parts.head
+		torso.position.y = float(enemy_data.get("torso_base_y", torso.position.y)) + bob * 0.08
+		head.rotation.x = sin(phase * 0.5) * 0.06
+		var arms: Array = parts.arms
+		var legs: Array = parts.legs
+		var left_arm: Node3D = arms[0]
+		var right_arm: Node3D = arms[1]
+		var left_leg: Node3D = legs[0]
+		var right_leg: Node3D = legs[1]
+		left_arm.rotation.x = swing
+		right_arm.rotation.x = -swing
+		left_leg.rotation.x = -swing * 0.8
+		right_leg.rotation.x = swing * 0.8
+
+func _animate_towers() -> void:
+	for entry in buildings:
+		if not TOWER_STATS.has(str(entry.type)):
+			continue
+		var node: Node3D = entry.node
+		if is_instance_valid(node) and node.has_meta("pennant"):
+			var pennant: Node3D = node.get_meta("pennant")
+			pennant.rotation.z = sin(enemy_animation_time * 2.2 + float(entry.cell_x)) * 0.12
+
+func _enemy_path_points() -> Array[Vector3]:
+	if generated_route.is_empty():
+		_generate_random_route()
+	return generated_route
+
+func _generate_random_route() -> void:
+	route_seed = randi_range(10000, 999999999)
+	_generate_random_route_from_seed(route_seed)
+
+func _generate_random_route_from_seed(seed_value: int) -> void:
+	_clear_route_visuals()
+	route_seed = seed_value
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var start := Vector2i(0, rng.randi_range(2, GRID_SIZE - 3))
+	var goal := Vector2i(GRID_SIZE / 2, GRID_SIZE / 2)
+	var route_ids: Array[Vector2i] = []
+	for attempt in range(24):
+		var astar := AStarGrid2D.new()
+		astar.region = Rect2i(0, 0, GRID_SIZE, GRID_SIZE)
+		astar.cell_size = Vector2(1, 1)
+		astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+		astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+		astar.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+		astar.update()
+		for x in range(2, GRID_SIZE - 2):
+			for y in range(1, GRID_SIZE - 1):
+				var cell := Vector2i(x, y)
+				if cell == start or cell == goal:
+					continue
+				if rng.randf() < 0.105:
+					astar.set_point_solid(cell, true)
+		var candidate := astar.get_id_path(start, goal)
+		if candidate.size() >= 18:
+			for id in candidate:
+				route_ids.append(id)
+			break
+	if route_ids.is_empty():
+		for x in range(start.x, goal.x + 1):
+			route_ids.append(Vector2i(x, start.y))
+		for y in range(mini(start.y, goal.y), maxi(start.y, goal.y) + 1):
+			route_ids.append(Vector2i(goal.x, y))
+	generated_route.clear()
+	for id in route_ids:
+		generated_route.append(_cell_center(id))
+	_build_route_fences(route_ids)
+
+func _build_route_fences(route_ids: Array[Vector2i]) -> void:
+	var route_lookup: Dictionary = {}
+	for id in route_ids:
+		route_lookup[id] = true
+	for i in range(1, route_ids.size() - 1, 2):
+		var previous: Vector2i = route_ids[i - 1]
+		var current: Vector2i = route_ids[i]
+		var next: Vector2i = route_ids[i + 1]
+		var direction := Vector2(next - previous).normalized()
+		var perpendicular := Vector2(-direction.y, direction.x)
+		for side in [-1.0, 1.0]:
+			var fence_position: Vector3 = _cell_center(current) + Vector3(perpendicular.x, 0.0, perpendicular.y) * 1.35 * side
+			_add_fence_post(fence_position)
+
+func _add_fence_post(position: Vector3) -> void:
+	var post := Node3D.new()
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.31, 0.22, 0.13)
+	var post_mesh := MeshInstance3D.new()
+	var post_box := BoxMesh.new()
+	post_box.size = Vector3(0.14, 0.95, 0.14)
+	post_mesh.mesh = post_box
+	post_mesh.position.y = 0.48
+	post_mesh.material_override = wood
+	post.add_child(post_mesh)
+	var rail := MeshInstance3D.new()
+	var rail_box := BoxMesh.new()
+	rail_box.size = Vector3(1.0, 0.12, 0.12)
+	rail.mesh = rail_box
+	rail.position.y = 0.65
+	rail.material_override = wood
+	post.add_child(rail)
+	post.position = position
+	add_child(post)
+	route_visuals.append(post)
+
+func _clear_route_visuals() -> void:
+	for visual in route_visuals:
+		if is_instance_valid(visual):
+			visual.queue_free()
+	route_visuals.clear()
+
+func _update_enemies(delta: float) -> void:
+	for i in range(enemies.size() - 1, -1, -1):
+		var enemy_data: Dictionary = enemies[i]
+		var enemy_node: Node3D = enemy_data.node
+		var path: Array = enemy_data.get("path", generated_route)
+		var path_index := int(enemy_data.path_index)
+		var hp_bar: MeshInstance3D = enemy_data.hp_bar
+		var hp_ratio := clampf(float(enemy_data.hp) / float(enemy_data.max_hp), 0.0, 1.0)
+		hp_bar.scale.x = maxf(0.02, hp_ratio)
+		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
+		if path_index >= path.size():
+			_damage_core(10 + wave_number * 2)
+			_remove_enemy(i)
+			continue
+		var target: Vector3 = path[path_index]
+		var offset := target - enemy_node.position
+		if offset.length() <= 0.35:
+			enemy_data.path_index = path_index + 1
+			enemies[i] = enemy_data
+		else:
+			enemy_node.position += offset.normalized() * float(enemy_data.speed) * delta
+
+
+func _damage_core(amount: int) -> void:
+	core_health = maxi(0, core_health - amount)
+	status_label.text = "The settlement core was hit for %d damage!" % amount
+	if core_health <= 0:
+		wave_active = false
+		status_label.text = "The settlement has fallen. Restart the prototype to try again."
+	_update_ui()
+
+func _remove_enemy(index: int) -> void:
+	var node: Node3D = enemies[index].node
+	_discard_projectiles_for_target(node)
+	if is_instance_valid(node) and node.is_inside_tree():
+		node.get_parent().remove_child(node)
+		node.queue_free()
+	enemies.remove_at(index)
+	if enemies.is_empty() and wave_spawn_left <= 0 and wave_active:
+		wave_active = false
+		var reward := 15 + wave_number * 5
+		resources.gold += reward
+		resources.wood += 8 + wave_number * 2
+		status_label.text = "Wave %d defeated! Reward: %d gold." % [wave_number, reward]
+	_update_ui()
+
+func _update_towers(delta: float) -> void:
+	for i in range(buildings.size()):
+		var entry: Dictionary = buildings[i]
+		if not TOWER_STATS.has(str(entry.type)):
+			continue
+		var stats: Dictionary = TOWER_STATS[entry.type]
+		var level := int(entry.level)
+		var cooldown := float(tower_cooldowns.get(i, 0.0)) - delta
+		if cooldown > 0.0:
+			tower_cooldowns[i] = cooldown
+			continue
+		var tower_position: Vector3 = entry.node.position
+		var attack_range := float(stats.range) + float(level - 1)
+		var target_index := -1
+		var nearest := attack_range
+		for enemy_index in range(enemies.size()):
+			var enemy_position: Vector3 = enemies[enemy_index].node.position
+			var distance := Vector2(tower_position.x - enemy_position.x, tower_position.z - enemy_position.z).length()
+			if distance < nearest:
+				nearest = distance
+				target_index = enemy_index
+		if target_index >= 0:
+			var damage := float(stats.damage) * (1.0 + 0.25 * float(level - 1))
+			_spawn_projectile(tower_position + Vector3(0, 2.0, 0), enemies[target_index].node, damage, float(stats.projectile_speed))
+			tower_cooldowns[i] = float(stats.interval) * pow(0.92, float(level - 1))
+
+func _spawn_projectile(from: Vector3, target: Node3D, damage: float, speed: float) -> void:
+	var shot := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.14
+	mesh.height = 0.28
+	shot.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.78, 0.28)
+	material.emission_enabled = true
+	material.emission = Color(0.9, 0.42, 0.08)
+	shot.material_override = material
+	shot.position = from
+	add_child(shot)
+	projectiles.append({"node": shot, "target": target, "damage": damage, "speed": speed})
+
+func _update_projectiles(delta: float) -> void:
+	for i in range(projectiles.size() - 1, -1, -1):
+		if i >= projectiles.size():
+			continue
+		var shot_data: Dictionary = projectiles[i]
+		var shot: Node3D = shot_data.get("node")
+		if not is_instance_valid(shot) or not shot.is_inside_tree():
+			projectiles.remove_at(i)
+			continue
+		var target: Node3D = shot_data.get("target")
+		if not is_instance_valid(target) or not target.is_inside_tree():
+			_dispose_projectile(i)
+			continue
+		var aim := target.global_position + Vector3(0, 0.65, 0)
+		var offset := aim - shot.global_position
+		var step := float(shot_data.get("speed", 15.0)) * delta
+		if offset.length() <= step + 0.18:
+			var damage := float(shot_data.get("damage", 0.0))
+			# Remove this shot first: _remove_enemy() may purge every other shot
+			# that is still tracking the same target.
+			_dispose_projectile(i)
+			var target_index := _find_enemy_index(target)
+			if target_index >= 0:
+				var enemy_data: Dictionary = enemies[target_index]
+				enemy_data.hp = float(enemy_data.hp) - damage
+				enemies[target_index] = enemy_data
+				if float(enemy_data.hp) <= 0.0:
+					_remove_enemy(target_index)
+		else:
+			shot.global_position += offset.normalized() * step
+
+func _find_enemy_index(target: Node3D) -> int:
+	for enemy_index in range(enemies.size()):
+		if is_instance_valid(enemies[enemy_index].node) and enemies[enemy_index].node == target:
+			return enemy_index
+	return -1
+
+func _dispose_projectile(index: int) -> void:
+	if index < 0 or index >= projectiles.size():
+		return
+	var shot_data: Dictionary = projectiles[index]
+	var shot: Node3D = shot_data.get("node")
+	if is_instance_valid(shot):
+		if shot.is_inside_tree():
+			shot.get_parent().remove_child(shot)
+		shot.queue_free()
+	projectiles.remove_at(index)
+
+func _discard_projectiles_for_target(target: Node3D) -> void:
+	for i in range(projectiles.size() - 1, -1, -1):
+		var shot_target: Node3D = projectiles[i].get("target")
+		if not is_instance_valid(shot_target) or shot_target == target:
+			_dispose_projectile(i)
+
+func _create_ghost() -> void:
+	ghost = MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(1.55, 2.0, 1.55)
+	ghost.mesh = mesh
+	ghost_material = StandardMaterial3D.new()
+	ghost_material.albedo_color = Color(0.35, 0.85, 0.58, 0.42)
+	ghost_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ghost_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ghost.material_override = ghost_material
+	ghost.visible = false
+	add_child(ghost)
+
+func _process(delta: float) -> void:
+	if not game_started or pause_menu_open:
+		return
+	enemy_animation_time += delta
+	_animate_enemies()
+	_animate_towers()
+	var direction := Vector3.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): direction.z -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): direction.z += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): direction.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): direction.x += 1.0
+	if direction.length_squared() > 0.0:
+		camera_target += direction.normalized() * delta * camera_distance * 0.75
+		camera_target.x = clampf(camera_target.x, -WORLD_HALF + 5.0, WORLD_HALF - 5.0)
+		camera_target.z = clampf(camera_target.z, -WORLD_HALF + 5.0, WORLD_HALF - 5.0)
+		_update_camera()
+	if placing_type != "":
+		_update_ghost()
+	var game_delta := delta * game_speed
+	_update_wave_spawning(game_delta)
+	_update_enemies(game_delta)
+	_update_towers(game_delta)
+	_update_projectiles(game_delta)
+	elapsed += game_delta
+	if elapsed >= 5.0:
+		elapsed = 0.0
+		_produce_resources()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			if not game_started:
+				return
+			if placing_type != "":
+				_cancel_build()
+			elif pause_menu_open:
+				_menu_continue()
+			else:
+				_show_menu("PAUSED", true)
+			return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_distance = clampf(camera_distance - 2.0, MIN_ZOOM, MAX_ZOOM)
+			_update_camera()
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_distance = clampf(camera_distance + 2.0, MIN_ZOOM, MAX_ZOOM)
+			_update_camera()
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if placing_type != "":
+				_place_building()
+			else:
+				_select_at_mouse()
+
+func _select_building(key: String) -> void:
+	placing_type = key
+	_update_ui()
+	_update_ghost()
+
+func _cancel_build() -> void:
+	placing_type = ""
+	ghost.visible = false
+	_update_ui()
+
+func _update_camera() -> void:
+	camera.size = camera_distance
+	camera.position = camera_target + Vector3(camera_distance * 0.72, camera_distance * 0.92, camera_distance * 0.72)
+	camera.look_at(camera_target, Vector3.UP)
+
+func _get_mouse_ground_position() -> Variant:
+	var mouse := get_viewport().get_mouse_position()
+	var origin := camera.project_ray_origin(mouse)
+	var normal := camera.project_ray_normal(mouse)
+	return Plane(Vector3.UP, 0.0).intersects_ray(origin, normal)
+
+func _get_cell(world_pos: Vector3) -> Vector2i:
+	return Vector2i(floori((world_pos.x + WORLD_HALF) / CELL_SIZE), floori((world_pos.z + WORLD_HALF) / CELL_SIZE))
+
+func _cell_center(cell: Vector2i) -> Vector3:
+	return Vector3(-WORLD_HALF + (float(cell.x) + 0.5) * CELL_SIZE, 0.0, -WORLD_HALF + (float(cell.y) + 0.5) * CELL_SIZE)
+
+func _is_cell_valid(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < GRID_SIZE and cell.y < GRID_SIZE and not placed_cells.has(cell)
+
+func _update_ghost() -> void:
+	var hit = _get_mouse_ground_position()
+	if hit == null:
+		ghost.visible = false
+		return
+	var cell := _get_cell(hit)
+	ghost.visible = true
+	ghost.position = _cell_center(cell) + Vector3(0, 1.0, 0)
+	var valid := _is_cell_valid(cell) and _can_afford(placing_type)
+	ghost_material.albedo_color = Color(0.3, 0.9, 0.55, 0.42) if valid else Color(0.95, 0.25, 0.2, 0.42)
+
+func _can_afford(key: String) -> bool:
+	var data: Dictionary = BUILDINGS[key]
+	return int(resources.wood) >= int(data.wood) and int(resources.stone) >= int(data.stone) and int(resources.gold) >= int(data.gold)
+
+func _pay_cost(key: String) -> void:
+	var data: Dictionary = BUILDINGS[key]
+	resources.wood -= int(data.wood)
+	resources.stone -= int(data.stone)
+	resources.gold -= int(data.gold)
+
+func _place_building() -> void:
+	var hit = _get_mouse_ground_position()
+	if hit == null: return
+	var cell := _get_cell(hit)
+	if not _is_cell_valid(cell): return
+	if not _can_afford(placing_type):
+		status_label.text = "Not enough resources for this building."
+		return
+	_pay_cost(placing_type)
+	var entry := {"type": placing_type, "cell_x": cell.x, "cell_y": cell.y, "level": 1}
+	var node := _make_building_visual(placing_type, 1)
+	node.position = _cell_center(cell)
+	add_child(node)
+	entry["node"] = node
+	buildings.append(entry)
+	placed_cells[cell] = buildings.size() - 1
+	selected_index = buildings.size() - 1
+	status_label.text = "%s constructed." % BUILDINGS[placing_type].title
+	_update_ui()
+
+func _make_building_visual(kind: String, level: int) -> Node3D:
+	var root := Node3D.new()
+	var mat := StandardMaterial3D.new()
+	var base := MeshInstance3D.new()
+	var base_mesh := BoxMesh.new()
+	base_mesh.size = Vector3(1.65, 0.3, 1.65)
+	base.mesh = base_mesh
+	base.position.y = 0.15
+	var body := MeshInstance3D.new()
+	var body_mesh: Mesh
+	var body_mat := StandardMaterial3D.new()
+	var body_height := 1.4
+	match kind:
+		"watchtower", "archer_tower", "ballista_tower":
+			body_mesh = BoxMesh.new()
+			var tower_scale := 1.0
+			if kind == "ballista_tower": tower_scale = 1.18
+			(body_mesh as BoxMesh).size = Vector3(0.85 * tower_scale, 2.0 + 0.25 * (level - 1), 0.85 * tower_scale)
+			body_height = 1.3 + 0.125 * (level - 1)
+			if kind == "archer_tower": body_mat.albedo_color = Color(0.28, 0.38, 0.25)
+			elif kind == "ballista_tower": body_mat.albedo_color = Color(0.38, 0.31, 0.22)
+			else: body_mat.albedo_color = Color(0.34, 0.23, 0.15)
+		"lumber_camp":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.25, 1.0, 1.0)
+			body_height = 0.65
+			body_mat.albedo_color = Color(0.38, 0.25, 0.14)
+		"quarry":
+			body_mesh = SphereMesh.new()
+			(body_mesh as SphereMesh).radius = 0.72
+			(body_mesh as SphereMesh).height = 1.1
+			body_height = 0.55
+			body_mat.albedo_color = Color(0.43, 0.46, 0.47)
+		"wall":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.85, 0.9, 0.75)
+			body_height = 0.6
+			body_mat.albedo_color = Color(0.39, 0.40, 0.37)
+	body.mesh = body_mesh
+	body.position.y = body_height
+	body.material_override = body_mat
+	root.add_child(base)
+	root.add_child(body)
+	if TOWER_STATS.has(kind):
+		var roof := MeshInstance3D.new()
+		var roof_mesh := PrismMesh.new()
+		roof_mesh.size = Vector3(1.45, 0.8, 1.45)
+		roof.mesh = roof_mesh
+		roof.position.y = 2.55 + 0.25 * (level - 1)
+		var roof_mat := StandardMaterial3D.new()
+		if kind == "archer_tower": roof_mat.albedo_color = Color(0.22, 0.31, 0.20)
+		elif kind == "ballista_tower": roof_mat.albedo_color = Color(0.28, 0.25, 0.19)
+		else: roof_mat.albedo_color = Color(0.25, 0.16, 0.13)
+		roof.material_override = roof_mat
+		root.add_child(roof)
+		var pennant_pivot := Node3D.new()
+		pennant_pivot.position = Vector3(0.58, 2.75 + 0.25 * (level - 1), 0)
+		root.add_child(pennant_pivot)
+		var pennant := MeshInstance3D.new()
+		var pennant_mesh := BoxMesh.new()
+		pennant_mesh.size = Vector3(0.08, 0.65, 0.36)
+		pennant.mesh = pennant_mesh
+		var pennant_mat := StandardMaterial3D.new()
+		pennant_mat.albedo_color = Color(0.58, 0.19, 0.14) if kind != "archer_tower" else Color(0.31, 0.48, 0.25)
+		pennant.material_override = pennant_mat
+		pennant.position = Vector3(0.0, -0.22, 0.18)
+		pennant_pivot.add_child(pennant)
+		root.set_meta("pennant", pennant_pivot)
+	return root
+
+func _select_at_mouse() -> void:
+	var hit = _get_mouse_ground_position()
+	if hit == null: return
+	var cell := _get_cell(hit)
+	if placed_cells.has(cell):
+		selected_index = int(placed_cells[cell])
+	else:
+		selected_index = -1
+	_update_ui()
+
+func _upgrade_selected() -> void:
+	if selected_index < 0 or selected_index >= buildings.size(): return
+	var entry: Dictionary = buildings[selected_index]
+	var level := int(entry.level)
+	if level >= 3:
+		status_label.text = "This building is already max level."
+		return
+	var wood_cost := 20 * level
+	var stone_cost := 15 * level
+	if int(resources.wood) < wood_cost or int(resources.stone) < stone_cost:
+		status_label.text = "Upgrade requires %d wood and %d stone." % [wood_cost, stone_cost]
+		return
+	resources.wood -= wood_cost
+	resources.stone -= stone_cost
+	entry.level = level + 1
+	var old_node: Node3D = entry.node
+	var old_position := old_node.position
+	remove_child(old_node)
+	old_node.queue_free()
+	var new_node := _make_building_visual(str(entry.type), int(entry.level))
+	new_node.position = old_position
+	add_child(new_node)
+	entry.node = new_node
+	buildings[selected_index] = entry
+	status_label.text = "%s upgraded to level %d." % [BUILDINGS[entry.type].title, entry.level]
+	_update_ui()
+
+func _produce_resources() -> void:
+	var wood_rate := 0
+	var stone_rate := 0
+	for entry in buildings:
+		var amount := int(entry.level)
+		if entry.type == "lumber_camp": wood_rate += amount * 2
+		elif entry.type == "quarry": stone_rate += amount * 2
+	resources.wood += wood_rate
+	resources.stone += stone_rate
+	if wood_rate > 0 or stone_rate > 0:
+		status_label.text = "Production: +%d wood, +%d stone (every 5 sec)." % [wood_rate, stone_rate]
+	_update_ui()
+
+func _save_game() -> void:
+	var saved_buildings: Array[Dictionary] = []
+	for entry in buildings:
+		saved_buildings.append({"type": entry.type, "cell_x": entry.cell_x, "cell_y": entry.cell_y, "level": entry.level})
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed}
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file == null:
+		status_label.text = "Save failed: cannot open save file."
+		return
+	file.store_string(JSON.stringify(payload))
+	file.close()
+	status_label.text = "Game saved."
+
+func _load_game() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		status_label.text = "No save found yet."
+		return
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		status_label.text = "Load failed."
+		return
+	var parsed = JSON.parse_string(file.get_as_text())
+	file.close()
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("buildings") or not parsed.has("resources"):
+		status_label.text = "Save file is invalid."
+		return
+	_clear_route_visuals()
+	route_seed = int(parsed.get("route_seed", 0))
+	if route_seed != 0:
+		_generate_random_route_from_seed(route_seed)
+	else:
+		_generate_random_route()
+	for entry in buildings:
+		var node: Node3D = entry.node
+		remove_child(node)
+		node.queue_free()
+	buildings.clear()
+	placed_cells.clear()
+	selected_index = -1
+	resources = {"wood": int(parsed.resources.get("wood", 0)), "stone": int(parsed.resources.get("stone", 0)), "gold": int(parsed.resources.get("gold", 0))}
+	for saved in parsed.buildings:
+		var kind := str(saved.get("type", ""))
+		if not BUILDINGS.has(kind): continue
+		var cell := Vector2i(int(saved.get("cell_x", -1)), int(saved.get("cell_y", -1)))
+		if not _is_cell_valid(cell): continue
+		var level := clampi(int(saved.get("level", 1)), 1, 3)
+		var node := _make_building_visual(kind, level)
+		node.position = _cell_center(cell)
+		add_child(node)
+		var entry := {"type": kind, "cell_x": cell.x, "cell_y": cell.y, "level": level, "node": node}
+		placed_cells[cell] = buildings.size()
+		buildings.append(entry)
+	status_label.text = "Save loaded."
+	_update_ui()
+
+func _set_game_speed(value: float) -> void:
+	game_speed = clampf(value, 1.0, 5.0)
+	if speed_label != null:
+		speed_label.text = "Current: x%d" % int(game_speed)
+
+func _sell_selected() -> void:
+	if selected_index < 0 or selected_index >= buildings.size():
+		status_label.text = "Select a building before selling."
+		return
+	var entry: Dictionary = buildings[selected_index]
+	var kind := str(entry.type)
+	var base: Dictionary = BUILDINGS[kind]
+	var level := int(entry.level)
+	var refund_factor := 0.70
+	var refund_wood := int(round(float(base.wood) * refund_factor))
+	var refund_stone := int(round(float(base.stone) * refund_factor))
+	var refund_gold := int(round(float(base.gold) * refund_factor))
+	# Refund part of the upgrade investment as well.
+	if level > 1:
+		refund_wood += int(round(float(20 * (level - 1)) * refund_factor))
+		refund_stone += int(round(float(15 * (level - 1)) * refund_factor))
+	resources.wood += refund_wood
+	resources.stone += refund_stone
+	resources.gold += refund_gold
+	var cell := Vector2i(int(entry.cell_x), int(entry.cell_y))
+	var node: Node3D = entry.node
+	if is_instance_valid(node):
+		node.queue_free()
+	buildings.remove_at(selected_index)
+	placed_cells.erase(cell)
+	tower_cooldowns.clear()
+	for i in range(buildings.size()):
+		var bcell := Vector2i(int(buildings[i].cell_x), int(buildings[i].cell_y))
+		placed_cells[bcell] = i
+	selected_index = -1
+	status_label.text = "Sold %s. Refund: %d wood / %d stone / %d gold." % [base.title, refund_wood, refund_stone, refund_gold]
+	_update_ui()
+
+func _update_ui() -> void:
+	if ui_label == null: return
+	ui_label.text = "SUNDOWN WARDENS\nWood: %d   Stone: %d   Gold: %d\nBuildings: %d   Enemies: %d" % [resources.wood, resources.stone, resources.gold, buildings.size(), enemies.size()]
+	if combat_label != null:
+		combat_label.text = "Wave %d • Core: %d HP" % [wave_number, core_health]
+	if selected_index >= 0 and selected_index < buildings.size():
+		var entry: Dictionary = buildings[selected_index]
+		selection_label.text = "Selected: %s  •  Level %d/3" % [BUILDINGS[entry.type].title, entry.level]
+		if TOWER_STATS.has(str(entry.type)):
+			var stats: Dictionary = TOWER_STATS[entry.type]
+			var level := int(entry.level)
+			var damage := float(stats.damage) * (1.0 + 0.25 * float(level - 1))
+			var radius := float(stats.range) + float(level - 1)
+			var interval := float(stats.interval) * pow(0.92, float(level - 1))
+			building_info_label.text = "%s\nDamage: %.0f\nRange: %.1f m\nFire interval: %.2f sec\nRate: %.2f shots/sec\nApprox. DPS: %.1f\nProjectile speed: %.0f m/s" % [stats.role, damage, radius, interval, 1.0 / interval, damage / interval, stats.projectile_speed]
+		else:
+			building_info_label.text = "This structure does not attack.\nUpgrade cost: %d wood / %d stone." % [20 * int(entry.level), 15 * int(entry.level)]
+	else:
+		selection_label.text = "No building selected"
+		building_info_label.text = "Select a tower to inspect damage, range, fire rate and DPS."
+	hint_label.text = "WASD / arrows: move • Wheel: zoom\nClick: place/select • Esc: cancel\nSelect a tower to view its stats. Towers fire visible projectiles."
