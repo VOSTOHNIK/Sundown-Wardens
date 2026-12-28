@@ -2486,7 +2486,9 @@ func _update_enemies(delta: float) -> void:
 
 
 func _get_repair_material_cost(base_cost: int) -> int:
-	return maxi(1, int(ceil(float(base_cost) * technology_system.multiplier("repair_cost"))))
+	var council_discount := settlement_council.get_repair_discount()
+	var final_cost := float(base_cost) * technology_system.multiplier("repair_cost") * (1.0 - council_discount)
+	return maxi(1, int(ceil(final_cost)))
 
 func _repair_gate() -> void:
 	if gate_hp >= GATE_MAX_HP:
@@ -3469,7 +3471,7 @@ func _produce_resources() -> void:
 	stone_rate *= world_climate.get_modifier("stone") * settlement_council.get_resource_modifier("stone")
 	food_rate *= world_climate.get_modifier("food") * settlement_council.get_resource_modifier("food")
 	iron_rate *= world_climate.get_modifier("iron") * settlement_council.get_resource_modifier("iron")
-	gold_rate *= world_climate.get_modifier("gold") * settlement_council.get_resource_modifier("gold") * settlement_council.get_trade_bonus()
+	gold_rate *= world_climate.get_modifier("gold") * settlement_council.get_resource_modifier("gold")
 	resources.wood += int(round(wood_rate * relic_income_bonus * technology_system.multiplier("wood")))
 	resources.stone += int(round(stone_rate * relic_income_bonus * technology_system.multiplier("stone")))
 	resources.food += int(round(food_rate * relic_income_bonus * technology_system.multiplier("food")))
@@ -3525,7 +3527,7 @@ func _resolve_settlement_event(choice: int) -> void:
 		return
 	if pending_settlement_event.begins_with("council:"):
 		var council_event_id := pending_settlement_event.trim_prefix("council:")
-		var council_state := {"resources":resources, "population":population, "housing":_get_housing_capacity()}
+		var council_state := {"resources":resources, "population":population, "housing":_get_housing_capacity(), "soldier_count":soldiers.size()}
 		var council_result: Dictionary = settlement_council.resolve_event(council_event_id, choice, council_state)
 		if not bool(council_result.get("ok", false)):
 			status_label.text = str(council_result.get("message", "Decision failed."))
