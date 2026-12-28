@@ -227,7 +227,7 @@ func update(delta: float, day: int, resources: Dictionary, climate: RefCounted, 
 	return result
 
 func _update_route_conditions(climate: RefCounted) -> void:
-	var weather_risk := climate.get_weather_risk()
+	var weather_risk: int = int(climate.get_weather_risk())
 	var rainfall := float(climate.get("rainfall"))
 	for route_name in ROUTE_NAMES:
 		var route: Dictionary = route_status[route_name]
@@ -511,7 +511,7 @@ func get_supply_status() -> String:
 	return "\n".join(lines)
 
 func get_trade_report() -> String:
-	return "TRADE OFFICE • LEVEL %d\nReputation %.0f / 100 • XP %d\n%s\nContracts %d / 3 • Caravans %d\n%s" % [trade_level,route_reputation,trade_xp,get_supply_status(),active_contracts.size(),caravans.size(),get_low_stock_alerts().slice(0,2).join("\n")]
+	return "TRADE OFFICE • LEVEL %d\nReputation %.0f / 100 • XP %d\n%s\nContracts %d / 3 • Caravans %d\n%s" % [trade_level,route_reputation,trade_xp,get_supply_status(),active_contracts.size(),caravans.size(),PackedStringArray(get_low_stock_alerts().slice(0,2)).join("\n")]
 
 func get_market_report() -> String:
 	var lines: Array[String] = ["MARKET INDEX"]
@@ -1119,7 +1119,7 @@ func get_trade_achievement_count() -> int:
 	return count
 
 func get_trade_statistics_text() -> String:
-	var stats := get_all_statistics()
+	var stats: Dictionary = get_all_statistics()
 	return "Trade rank %d • Reputation %.0f\nContracts %.0f%% • Volume %d\nSpoilage %d • Overflow %d" % [trade_level,route_reputation,float(stats.contract_success)*100.0,int(stats.volume),spoilage_total,_get_total_overflow()]
 
 func get_trade_save_version() -> int:
@@ -1158,3 +1158,97 @@ func get_caravan_risk_summary() -> String:
 		if float(caravan.get("risk", 0.0)) >= 0.2:
 			high_risk += 1
 	return "%d caravan(s) traveling • %d high-risk" % [caravans.size(), high_risk]
+
+
+func get_route_rankings() -> Array[Dictionary]:
+	var rankings: Array[Dictionary] = []
+	for route_name in ROUTE_NAMES:
+		var route: Dictionary = route_status.get(route_name, {})
+		if route.is_empty():
+			continue
+		var danger: float = float(route.get("danger", 1.0))
+		var travel: float = maxf(0.1, float(route.get("travel_modifier", 1.0)))
+		var efficiency: float = (1.0 - danger) / travel
+		rankings.append({"name":route_name,"danger":danger,"efficiency":efficiency,"open":bool(route.get("open", false))})
+	rankings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if bool(a.open) != bool(b.open):
+			return bool(a.open)
+		return float(a.efficiency) > float(b.efficiency)
+	)
+	return rankings
+
+func get_inventory_fill_percent() -> int:
+	if capacity <= 0:
+		return 0
+	return clampi(int(round(float(get_total_stock()) / float(capacity) * 100.0)), 0, 100)
+
+func get_contract_completion_rate() -> float:
+	var total: int = completed_contracts.size() + failed_contracts.size()
+	if total <= 0:
+		return 0.0
+	return float(completed_contracts.size()) / float(total)
+
+func get_daily_trade_volume() -> int:
+	var total: int = 0
+	for resource_id in RESOURCE_IDS:
+		total += int(daily_imports.get(resource_id, 0))
+		total += int(daily_exports.get(resource_id, 0))
+	return total
+
+func get_route_danger_title(route_name: String) -> String:
+	var risk: float = get_route_risk(route_name)
+	if risk >= 0.35:
+		return "Deadly"
+	if risk >= 0.22:
+		return "Dangerous"
+	if risk >= 0.12:
+		return "Risky"
+	return "Safe"
+
+func get_trade_level_title() -> String:
+	match trade_level:
+		1: return "Peddler"
+		2: return "Trader"
+		3: return "Merchant"
+		4: return "Magnate"
+		_: return "Trade Master"
+
+func get_all_statistics() -> Dictionary:
+	return {
+		"contract_success": get_contract_completion_rate(),
+		"volume": get_daily_trade_volume(),
+		"completed_contracts": completed_contracts.size(),
+		"failed_contracts": failed_contracts.size(),
+		"caravans_sent": caravan_sequence,
+		"reputation": route_reputation,
+		"spoilage": spoilage_total,
+		"overflow": _get_total_overflow()
+	}
+
+func get_all_route_status() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for route_name in ROUTE_NAMES:
+		var route: Dictionary = route_status.get(route_name, {})
+		if route.is_empty():
+			continue
+		var entry: Dictionary = route.duplicate(true)
+		entry["name"] = route_name
+		entry["risk_title"] = get_route_danger_title(route_name)
+		result.append(entry)
+	return result
+
+func get_all_caravans() -> Array[Dictionary]:
+	return caravans.duplicate(true)
+
+func get_all_warnings() -> Array[String]:
+	var warnings: Array[String] = get_low_stock_alerts()
+	if get_storage_pressure() >= 0.9:
+		warnings.append("Warehouse capacity is nearly exhausted.")
+	for caravan in caravans:
+		if float(caravan.get("risk", 0.0)) >= 0.25:
+			warnings.append("High risk: " + str(caravan.get("title", "Caravan")))
+	for contract in active_contracts:
+		var remaining: float = float(contract.get("deadline", 0.0)) - float(contract.get("elapsed", 0.0))
+		if remaining <= 15.0:
+			warnings.append("Contract deadline approaching: " + str(contract.get("title", "Contract")))
+	return warnings
