@@ -499,11 +499,19 @@ func _create_ui() -> void:
 		var resource_stack := VBoxContainer.new()
 		resource_stack.add_theme_constant_override("separation", 0)
 		resource_card.add_child(resource_stack)
-		var resource_caption := Label.new()
-		resource_caption.text = "%s  %s" % [str(resource_spec[1]), str(resource_spec[2])]
-		resource_caption.add_theme_font_size_override("font_size", 8)
-		resource_caption.add_theme_color_override("font_color", Color(0.69, 0.70, 0.61))
+		var resource_caption := HBoxContainer.new()
+		resource_caption.add_theme_constant_override("separation", 3)
 		resource_stack.add_child(resource_caption)
+		var resource_icon := TextureRect.new()
+		resource_icon.texture = load("res://assets/ui/resources/%s.svg" % str(resource_spec[0]))
+		resource_icon.custom_minimum_size = Vector2(17, 17)
+		resource_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		resource_caption.add_child(resource_icon)
+		var resource_name_label := Label.new()
+		resource_name_label.text = str(resource_spec[2])
+		resource_name_label.add_theme_font_size_override("font_size", 8)
+		resource_name_label.add_theme_color_override("font_color", Color(0.69, 0.70, 0.61))
+		resource_caption.add_child(resource_name_label)
 		var resource_value := Label.new()
 		resource_value.text = "0"
 		resource_value.add_theme_font_size_override("font_size", 16)
