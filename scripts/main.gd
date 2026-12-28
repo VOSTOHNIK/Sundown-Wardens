@@ -28,6 +28,8 @@ const BUILDINGS := {
 	"farm": {"title": "Farm", "wood": 28, "stone": 8, "gold": 0, "kind": "food"},
 	"iron_mine": {"title": "Iron Mine", "wood": 35, "stone": 25, "gold": 8, "kind": "iron"},
 	"market": {"title": "Market", "wood": 45, "stone": 20, "gold": 10, "kind": "gold"},
+	"storehouse": {"title": "Storehouse", "wood": 48, "stone": 24, "gold": 8, "kind": "wood"},
+	"granary": {"title": "Granary", "wood": 36, "stone": 18, "gold": 5, "kind": "food"},
 	"cottage": {"title": "Cottage", "wood": 24, "stone": 12, "gold": 0, "kind": "housing"},
 	"barracks": {"title": "Barracks", "wood": 55, "stone": 45, "gold": 20, "kind": "military"},
 	"wall": {"title": "Outer Barricade", "wood": 18, "stone": 20, "gold": 0, "kind": "obstacle"},
@@ -2874,6 +2876,8 @@ func _process(delta: float) -> void:
 		status_label.text = "Caravan lost on the road: %s." % ", ".join(trade_result.caravan_lost)
 	if not trade_result.contract_completed.is_empty():
 		status_label.text = "Trade contract completed: %s." % ", ".join(trade_result.contract_completed)
+	if not trade_result.contract_failed.is_empty():
+		status_label.text = "Trade contract failed: %s." % ", ".join(trade_result.contract_failed)
 	if not str(council_result.get("event_id", "")).is_empty() and pending_settlement_event.is_empty():
 		_show_council_event(str(council_result.event_id))
 	if bool(climate_result.get("storm_tick", false)):
@@ -3066,6 +3070,18 @@ func _make_building_visual(kind: String, level: int) -> Node3D:
 			(body_mesh as BoxMesh).size = Vector3(1.45, 1.15, 1.35)
 			body_height = 0.75
 			body_mat.albedo_color = Color(0.48, 0.34, 0.23)
+		"storehouse":
+			body_mesh = BoxMesh.new()
+			(body_mesh as BoxMesh).size = Vector3(1.55, 1.45, 1.35)
+			body_height = 0.92
+			body_mat.albedo_color = Color(0.42, 0.29, 0.17)
+		"granary":
+			body_mesh = CylinderMesh.new()
+			(body_mesh as CylinderMesh).top_radius = 0.55
+			(body_mesh as CylinderMesh).bottom_radius = 0.72
+			(body_mesh as CylinderMesh).height = 1.45
+			body_height = 0.95
+			body_mat.albedo_color = Color(0.58, 0.47, 0.25)
 		"market":
 			body_mesh = BoxMesh.new()
 			(body_mesh as BoxMesh).size = Vector3(1.5, 1.1, 1.3)
