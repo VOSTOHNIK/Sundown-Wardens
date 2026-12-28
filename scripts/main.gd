@@ -474,6 +474,7 @@ func _create_ui() -> void:
 	add_child(layer)
 	var ui_root := Control.new()
 	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui_root)
 	_apply_strategy_ui_theme(ui_root)
 	var resource_panel := PanelContainer.new()
