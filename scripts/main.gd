@@ -3184,7 +3184,7 @@ func _process(delta: float) -> void:
 		kill_streak_timer = maxf(0.0, kill_streak_timer - delta)
 		if kill_streak_timer <= 0.0:
 			kill_streak = 0
-		var game_delta := delta * game_speed
+	var game_delta: float = delta * game_speed
 	var climate_result: Dictionary = world_climate.advance(game_delta)
 	_update_climate_visuals(delta)
 	var council_snapshot := {"food":int(resources.food), "iron":int(resources.iron), "wave":wave_number, "population":population, "housing":_get_housing_capacity(), "pending_event":pending_settlement_event}
