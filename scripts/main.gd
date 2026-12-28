@@ -106,6 +106,10 @@ var resolution_option: OptionButton
 var credits_label: Label
 var credits_back_button: Button
 var speed_label: Label
+var hud_population_label: Label
+var hud_side_panel: Control
+var hud_intel_panel: Control
+var hud_panels_visible := true
 var game_speed := 1.0
 var generated_route: Array[Vector3] = []
 var route_visuals: Array[Node3D] = []
@@ -652,6 +656,22 @@ func _create_ui() -> void:
 		resource_value.add_theme_color_override("font_color", Color(0.96, 0.88, 0.68))
 		resource_stack.add_child(resource_value)
 		resource_value_labels.append(resource_value)
+	var population_chip := PanelContainer.new()
+	population_chip.custom_minimum_size = Vector2(76, 36)
+	var population_chip_row := HBoxContainer.new()
+	population_chip_row.add_theme_constant_override("separation", 4)
+	population_chip.add_child(population_chip_row)
+	var population_icon := Label.new()
+	population_icon.text = "♟"
+	population_icon.add_theme_font_size_override("font_size", 15)
+	population_chip_row.add_child(population_icon)
+	hud_population_label = Label.new()
+	hud_population_label.text = "%d/%d" % [population, _get_housing_capacity()]
+	hud_population_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hud_population_label.add_theme_font_size_override("font_size", 12)
+	hud_population_label.tooltip_text = "Population / housing capacity"
+	population_chip_row.add_child(hud_population_label)
+	top_row.add_child(population_chip)
 	var command_stack := VBoxContainer.new()
 	command_stack.add_theme_constant_override("separation", 2)
 	top_row.add_child(command_stack)
@@ -675,6 +695,12 @@ func _create_ui() -> void:
 	speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	speed_label.custom_minimum_size = Vector2(30, 0)
 	command_row.add_child(speed_label)
+	var panels_button := Button.new()
+	panels_button.text = "◧"
+	panels_button.custom_minimum_size = Vector2(30, 26)
+	panels_button.tooltip_text = "Toggle information panels"
+	panels_button.pressed.connect(_toggle_hud_panels)
+	command_row.add_child(panels_button)
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
 	pause_button.custom_minimum_size = Vector2(32, 26)
@@ -696,6 +722,7 @@ func _create_ui() -> void:
 
 	# LEFT COMMAND PANEL — separate pages prevent trade/events from burying selection data.
 	var side_panel := UiFrame.new()
+	hud_side_panel = side_panel
 	side_panel.anchor_left = 0.015
 	side_panel.anchor_right = 0.265
 	side_panel.anchor_top = 0.53
@@ -859,6 +886,7 @@ func _create_ui() -> void:
 	selection_actions.add_child(cancel_button)
 	# RIGHT INTELLIGENCE PANEL — LIVE SIEGE STATUS
 	var intel_panel := UiFrame.new()
+	hud_intel_panel = intel_panel
 	intel_panel.anchor_left = 0.795
 	intel_panel.anchor_right = 0.985
 	intel_panel.anchor_top = 0.155
@@ -1237,6 +1265,14 @@ func _set_hud_mouse_filters(parent: Node) -> void:
 		if child is Node:
 			_set_hud_mouse_filters(child)
 
+
+
+func _toggle_hud_panels() -> void:
+	hud_panels_visible = not hud_panels_visible
+	if hud_side_panel != null:
+		hud_side_panel.visible = hud_panels_visible
+	if hud_intel_panel != null:
+		hud_intel_panel.visible = hud_panels_visible
 
 func _show_hud_tab(tab_name: String) -> void:
 	if hud_build_panel == null:
@@ -4276,6 +4312,8 @@ func _update_ui() -> void:
 		trade_status_label.text = regional_trade.get_trade_report()
 	if population_label != null:
 		var housing := _get_housing_capacity()
+		if hud_population_label != null:
+			hud_population_label.text = "%d/%d" % [population, housing]
 		population_label.text = "👥 %d/%d   🧑‍🌾 %d/%d   🍖 %d/5s" % [population, housing, employed_workers, available_jobs, int(ceil(float(population) / 10.0))]
 	if army_label != null:
 		var veteran_count := 0
