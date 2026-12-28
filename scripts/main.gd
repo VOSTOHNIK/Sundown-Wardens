@@ -9,6 +9,8 @@ const SAVE_PATH := "user://sundown_wardens_save.json"
 const WALL_GRID_X := 16
 const GATE_GRID_Y := 16
 const GATE_MAX_HP := 450.0
+const WALL_SEGMENT_MAX_HP := 240.0
+const WALL_SEGMENT_DAMAGE_PER_SEC := 18.0
 
 const BUILDINGS := {
 	"watchtower": {"title": "Watchtower", "wood": 30, "stone": 15, "gold": 0, "kind": "defense"},
@@ -76,6 +78,9 @@ var enemy_animation_time := 0.0
 var gate_hp := GATE_MAX_HP
 var gate_node: Node3D
 var gate_health_label: Label
+var wall_segments: Dictionary = {}
+var breach_target_y := GATE_GRID_Y
+var wall_health_label: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -141,19 +146,42 @@ func _add_terrain_zone(zone_size: Vector2, zone_position: Vector3, color: Color)
 	add_child(zone)
 
 func _create_siege_wall() -> void:
+	wall_segments.clear()
 	for grid_y in range(GRID_SIZE):
 		if grid_y == GATE_GRID_Y - 1 or grid_y == GATE_GRID_Y:
 			continue
-		var segment := MeshInstance3D.new()
-		var segment_mesh := BoxMesh.new()
-		segment_mesh.size = Vector3(1.7, 2.5, 1.85)
-		segment.mesh = segment_mesh
-		segment.position = _cell_center(Vector2i(WALL_GRID_X, grid_y)) + Vector3(0.0, 1.25, 0.0)
-		var segment_material := StandardMaterial3D.new()
-		segment_material.albedo_color = Color(0.43, 0.43, 0.39)
-		segment.material_override = segment_material
-		add_child(segment)
+		_create_wall_segment(grid_y, WALL_SEGMENT_MAX_HP)
 	_refresh_gate_visual()
+
+func _create_wall_segment(grid_y: int, hp: float) -> void:
+	var segment := MeshInstance3D.new()
+	segment.name = "WallSegment_%d" % grid_y
+	var segment_mesh := BoxMesh.new()
+	segment_mesh.size = Vector3(1.7, 2.5, 1.85)
+	segment.mesh = segment_mesh
+	segment.position = _cell_center(Vector2i(WALL_GRID_X, grid_y)) + Vector3(0.0, 1.25, 0.0)
+	var segment_material := StandardMaterial3D.new()
+	var damage_ratio := clampf(hp / WALL_SEGMENT_MAX_HP, 0.0, 1.0)
+	segment_material.albedo_color = Color(0.43, 0.20 + 0.23 * damage_ratio, 0.18 + 0.21 * damage_ratio)
+	segment.material_override = segment_material
+	add_child(segment)
+	wall_segments[grid_y] = {"hp": hp, "node": segment}
+
+func _set_wall_segment_hp(grid_y: int, hp: float) -> void:
+	if not wall_segments.has(grid_y):
+		return
+	var data: Dictionary = wall_segments[grid_y]
+	data.hp = clampf(hp, 0.0, WALL_SEGMENT_MAX_HP)
+	var node: MeshInstance3D = data.node
+	if float(data.hp) <= 0.0:
+		if is_instance_valid(node):
+			node.queue_free()
+		data.node = null
+	elif is_instance_valid(node):
+		var material := node.material_override as StandardMaterial3D
+		var ratio := float(data.hp) / WALL_SEGMENT_MAX_HP
+		material.albedo_color = Color(0.43, 0.20 + 0.23 * ratio, 0.18 + 0.21 * ratio)
+	wall_segments[grid_y] = data
 
 func _refresh_gate_visual() -> void:
 	if gate_hp <= 0.0:
@@ -491,6 +519,9 @@ func _menu_new_game() -> void:
 	_clear_route_visuals()
 	gate_hp = GATE_MAX_HP
 	_refresh_gate_visual()
+	for wall_y in wall_segments.keys():
+		_set_wall_segment_hp(int(wall_y), WALL_SEGMENT_MAX_HP)
+	breach_target_y = GATE_GRID_Y
 	_generate_random_route()
 	resources = {"wood": 120, "stone": 90, "gold": 35}
 	core_health = 100
@@ -777,7 +808,10 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var start := Vector2i(GRID_SIZE - 1, rng.randi_range(2, GRID_SIZE - 3))
-	var goal := Vector2i(5, GATE_GRID_Y)
+	breach_target_y = rng.randi_range(1, GRID_SIZE - 2)
+	if breach_target_y == GATE_GRID_Y - 1 or breach_target_y == GATE_GRID_Y:
+		breach_target_y = 10 if breach_target_y == GATE_GRID_Y - 1 else 22
+	var goal := Vector2i(5, breach_target_y)
 	var route_ids: Array[Vector2i] = []
 	for attempt in range(24):
 		var astar := AStarGrid2D.new()
@@ -798,6 +832,7 @@ func _generate_random_route_from_seed(seed_value: int) -> void:
 			astar.set_point_solid(Vector2i(WALL_GRID_X, wall_y), true)
 		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y - 1), false)
 		astar.set_point_solid(Vector2i(WALL_GRID_X, GATE_GRID_Y), false)
+		astar.set_point_solid(Vector2i(WALL_GRID_X, breach_target_y), false)
 		var candidate := astar.get_id_path(start, goal)
 		if candidate.size() >= 18:
 			for id in candidate:
@@ -869,6 +904,16 @@ func _update_enemies(delta: float) -> void:
 		var hp_ratio := clampf(float(enemy_data.hp) / float(enemy_data.max_hp), 0.0, 1.0)
 		hp_bar.scale.x = maxf(0.02, hp_ratio)
 		hp_bar.position.x = -0.55 * (1.0 - hp_ratio)
+		var target_wall: Dictionary = wall_segments.get(breach_target_y, {})
+		var wall_z := _cell_center(Vector2i(WALL_GRID_X, breach_target_y)).z
+		if not target_wall.is_empty() and float(target_wall.hp) > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z - wall_z) <= 1.1:
+			_set_wall_segment_hp(breach_target_y, float(target_wall.hp) - WALL_SEGMENT_DAMAGE_PER_SEC * delta)
+			var updated_wall: Dictionary = wall_segments[breach_target_y]
+			if float(updated_wall.hp) <= 0.0:
+				status_label.text = "Wall breach at segment %d! Enemies are entering the settlement." % breach_target_y
+			_update_ui()
+			enemies[i] = enemy_data
+			continue
 		if gate_hp > 0.0 and absf(enemy_node.position.x - 1.0) <= 1.8 and absf(enemy_node.position.z) <= 2.8:
 			var previous_gate_hp := gate_hp
 			gate_hp = maxf(0.0, gate_hp - 18.0 * delta)
@@ -1285,7 +1330,11 @@ func _save_game() -> void:
 	var saved_buildings: Array[Dictionary] = []
 	for entry in buildings:
 		saved_buildings.append({"type": entry.type, "cell_x": entry.cell_x, "cell_y": entry.cell_y, "level": entry.level})
-	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp}
+	var saved_wall_hp: Array[float] = []
+	for wall_y in range(GRID_SIZE):
+		var wall_data: Dictionary = wall_segments.get(wall_y, {})
+		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
+	var payload := {"resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -1310,6 +1359,14 @@ func _load_game() -> void:
 	_clear_route_visuals()
 	gate_hp = clampf(float(parsed.get("gate_hp", GATE_MAX_HP)), 0.0, GATE_MAX_HP)
 	_refresh_gate_visual()
+	var loaded_wall_hp: Array = parsed.get("wall_hp", [])
+	for wall_y in range(GRID_SIZE):
+		if wall_y == GATE_GRID_Y - 1 or wall_y == GATE_GRID_Y:
+			continue
+		var restored_hp := WALL_SEGMENT_MAX_HP
+		if wall_y < loaded_wall_hp.size():
+			restored_hp = clampf(float(loaded_wall_hp[wall_y]), 0.0, WALL_SEGMENT_MAX_HP)
+		_set_wall_segment_hp(wall_y, restored_hp)
 	route_seed = int(parsed.get("route_seed", 0))
 	if route_seed != 0:
 		_generate_random_route_from_seed(route_seed)
@@ -1383,6 +1440,14 @@ func _update_ui() -> void:
 		combat_label.text = "Wave %d • Core: %d HP" % [wave_number, core_health]
 	if gate_health_label != null:
 		gate_health_label.text = "Main gate: %d / %d HP" % [int(ceil(gate_hp)), int(GATE_MAX_HP)]
+	if wall_health_label != null:
+		var total_hp := 0.0
+		var total_max := 0.0
+		for wall_y in wall_segments.keys():
+			var wall_data: Dictionary = wall_segments[wall_y]
+			total_hp += float(wall_data.hp)
+			total_max += WALL_SEGMENT_MAX_HP
+		wall_health_label.text = "Wall: %d / %d HP • breach target: %d" % [int(ceil(total_hp)), int(total_max), breach_target_y]
 	if selected_index >= 0 and selected_index < buildings.size():
 		var entry: Dictionary = buildings[selected_index]
 		selection_label.text = "Selected: %s  •  Level %d/3" % [BUILDINGS[entry.type].title, entry.level]
