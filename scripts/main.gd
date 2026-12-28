@@ -577,7 +577,7 @@ func _menu_new_game() -> void:
 		_set_wall_segment_hp(int(wall_y), WALL_SEGMENT_MAX_HP)
 	breach_target_y = GATE_GRID_Y
 	_generate_random_route()
-	resources = {"wood": 120, "stone": 90, "gold": 35}
+	resources = {"wood": 120, "stone": 90, "gold": 35, "food": 45, "iron": 0}
 	core_health = 100
 	wave_number = 0
 	wave_active = false
@@ -688,6 +688,9 @@ func _has_barracks() -> bool:
 func _recruit_unit(unit_type: String) -> void:
 	if not _has_barracks():
 		status_label.text = "Build a Barracks before recruiting soldiers."
+		return
+	if soldiers.size() >= 24:
+		status_label.text = "The garrison is full (24 soldiers)."
 		return
 	if not UNIT_DATA.has(unit_type):
 		return
