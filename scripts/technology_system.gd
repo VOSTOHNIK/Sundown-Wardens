@@ -2,7 +2,7 @@ extends RefCounted
 
 const TECHNOLOGIES := {
 	"woodcraft": {"title": "Woodcraft", "branch": "Industry", "description": "Efficient forestry and improved saw techniques.", "cost": {"wood": 25, "stone": 10, "gold": 5}, "requires": [], "bonus": {"wood": 1.20}},
-	"masonry": {"title": "Fortified Masonry", "branch": "Industry", "description": "Quarry methods and stronger defensive works.", "cost": {"wood": 20, "stone": 35, "gold": 10}, "requires": ["woodcraft"], "bonus": {"stone": 1.20, "wall_repair": 0.85}},
+	"masonry": {"title": "Fortified Masonry", "branch": "Industry", "description": "Quarry methods and efficient engineering reduce the materials needed to restore fortifications.", "cost": {"wood": 20, "stone": 35, "gold": 10}, "requires": ["woodcraft"], "bonus": {"stone": 1.20, "repair_cost": 0.85}},
 	"crop_rotation": {"title": "Crop Rotation", "branch": "Agriculture", "description": "Improve yields and stabilize the food supply.", "cost": {"wood": 20, "stone": 10, "food": 20, "gold": 5}, "requires": [], "bonus": {"food": 1.20}},
 	"irrigation": {"title": "Irrigation Canals", "branch": "Agriculture", "description": "Reliable water channels increase farm output.", "cost": {"wood": 35, "stone": 25, "gold": 12}, "requires": ["crop_rotation"], "bonus": {"food": 1.20, "growth": 1.25}},
 	"ironworking": {"title": "Ironworking", "branch": "Military", "description": "Better smelting improves ore yields and arms.", "cost": {"wood": 25, "stone": 25, "iron": 8, "gold": 15}, "requires": [], "bonus": {"iron": 1.25, "army_damage": 1.08}},
