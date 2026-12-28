@@ -511,7 +511,7 @@ func get_supply_status() -> String:
 	return "\n".join(lines)
 
 func get_trade_report() -> String:
-	return "TRADE OFFICE • LEVEL %d\nReputation %.0f / 100 • XP %d\n%s\nContracts %d / 3 • Caravans %d\n%s" % [trade_level,route_reputation,trade_xp,get_supply_status(),active_contracts.size(),caravans.size(),PackedStringArray(get_low_stock_alerts().slice(0,2)).join("\n")]
+	return "TRADE OFFICE • LEVEL %d\nReputation %.0f / 100 • XP %d\n%s\nContracts %d / 3 • Caravans %d\n%s" % [trade_level,route_reputation,trade_xp,get_supply_status(),active_contracts.size(),caravans.size(),"\n".join(PackedStringArray(get_low_stock_alerts().slice(0,2)))]
 
 func get_market_report() -> String:
 	var lines: Array[String] = ["MARKET INDEX"]
