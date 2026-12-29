@@ -55,6 +55,19 @@ jobs:
           echo "GODOT_RUN_EXIT_CODE=$status" >> "$GITHUB_ENV"
           exit "$status"
 
+      - name: Fail on Godot script errors
+        if: always()
+        shell: bash
+        run: |
+          failed=0
+          for log in godot-import.log godot-run.log; do
+            if [ -f "$log" ] && grep -nE 'SCRIPT ERROR:|Parse Error:|Parse error:|Invalid assignment of property|Cannot infer the type|Identifier .* not declared' "$log"; then
+              echo "::error::Godot script errors detected in $log"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
       - name: Upload Godot logs
         if: always()
         uses: actions/upload-artifact@v4
