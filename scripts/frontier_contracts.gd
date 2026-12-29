@@ -64,5 +64,5 @@ func load_state(data: Dictionary) -> void:
 	history.clear()
 	for item in data.get("history", []):
 		history.append(str(item))
-	if history.size() > 8:
-		history = history.slice(history.size() - 8)
+	while history.size() > 8:
+		history.pop_front()
