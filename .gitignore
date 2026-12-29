@@ -1,0 +1,15 @@
+# Godot generated/imported files
+.godot/
+
+# Local runtime diagnostic logs
+/logs/
+
+# Godot editor and export state
+.export/
+export.cfg
+export_presets.cfg
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.tmp
