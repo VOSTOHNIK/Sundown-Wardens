@@ -6,6 +6,7 @@ const UiFrame = preload("res://scripts/ui_frame.gd")
 const WorldClimate = preload("res://scripts/world_climate.gd")
 const SettlementCouncil = preload("res://scripts/settlement_council.gd")
 const RegionalTrade = preload("res://scripts/regional_trade.gd")
+const FrontierContracts = preload("res://scripts/frontier_contracts.gd")
 
 const GRID_SIZE := 32
 const CELL_SIZE := 2.0
@@ -162,6 +163,7 @@ var technology_system
 var world_climate
 var settlement_council
 var regional_trade
+var frontier_contracts
 var trade_status_label: Label
 var trade_contract_option: OptionButton
 var trade_route_option: OptionButton
@@ -202,6 +204,7 @@ func _ready() -> void:
 	world_climate = WorldClimate.new()
 	settlement_council = SettlementCouncil.new()
 	regional_trade = RegionalTrade.new()
+	frontier_contracts = FrontierContracts.new()
 	_create_world()
 	_create_siege_wall()
 	_create_camera()
@@ -1961,6 +1964,7 @@ func _recruit_unit(unit_type: String) -> void:
 		return
 	status_label.text = "%s recruited. Garrison: %d / 32." % [str(cost.title), soldiers.size()]
 	_record_objective_progress("recruit")
+	_apply_frontier_order_event("recruit")
 	_update_ui()
 
 func _add_soldier(unit_type: String, saved_data: Dictionary = {}) -> void:
@@ -2886,6 +2890,7 @@ func _remove_enemy(index: int) -> void:
 	var enemy_type := str(enemies[index].get("type", "raider"))
 	var was_elite := bool(enemies[index].get("elite", false))
 	_register_enemy_kill(enemy_type, was_elite, node)
+	_apply_frontier_order_event("kill")
 	if is_instance_valid(node) and node.is_inside_tree():
 		var death_tint := Color(0.48, 0.63, 0.32)
 		if enemy_type in ["brute", "siege_titan"]:
@@ -2923,6 +2928,7 @@ func _remove_enemy(index: int) -> void:
 			reward_button.visible = true
 		status_label.text = "Wave %d defeated! Choose one battle relic. Reward: %d gold.%s" % [wave_number, reward, milestone_text]
 		_record_objective_progress("wave_clear")
+		_apply_frontier_order_event("wave_clear")
 	_update_ui()
 
 func _update_towers(delta: float) -> void:
@@ -3398,6 +3404,7 @@ func _place_building() -> void:
 	status_label.text = "%s constructed." % BUILDINGS[placing_type].title
 	if str(BUILDINGS[placing_type].kind) in ["wood", "stone", "food", "iron", "gold", "housing"]:
 		_record_objective_progress("economy_build")
+		_apply_frontier_order_event("economy_build")
 	_update_ui()
 
 func _make_building_visual(kind: String, level: int) -> Node3D:
@@ -4131,7 +4138,7 @@ func _save_game() -> void:
 	for wall_y in range(GRID_SIZE):
 		var wall_data: Dictionary = wall_segments.get(wall_y, {})
 		saved_wall_hp.append(float(wall_data.get("hp", 0.0)))
-	var payload := {"world_climate":world_climate.save_state(), "settlement_council":settlement_council.save_state(), "regional_trade":regional_trade.save_state(), "researched_technologies": technology_system.save_state(), "population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress}
+	var payload := {"world_climate":world_climate.save_state(), "settlement_council":settlement_council.save_state(), "regional_trade":regional_trade.save_state(), "researched_technologies": technology_system.save_state(), "population": population, "population_growth_timer": population_growth_timer, "starvation_cycles": starvation_cycles, "settlement_event_timer": settlement_event_timer, "resources": resources, "buildings": saved_buildings, "route_seed": route_seed, "gate_hp": gate_hp, "wall_hp": saved_wall_hp, "core_health": core_health, "army": _get_saved_army(), "wave_number": wave_number, "tower_priority": tower_target_priority, "relic_tower_damage": relic_tower_damage, "relic_army_damage": relic_army_damage, "relic_income_bonus": relic_income_bonus, "relic_names": relic_names, "reward_pending": reward_pending, "campaign_objective_index": campaign_objective_index, "campaign_objective_progress": campaign_objective_progress, "frontier_contracts": frontier_contracts.save_state()}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
 		status_label.text = "Save failed: cannot open save file."
@@ -4181,6 +4188,7 @@ func _load_game() -> void:
 		settlement_event_button_b.visible = false
 	campaign_objective_index = clampi(int(parsed.get("campaign_objective_index", 0)), 0, CAMPAIGN_OBJECTIVES.size())
 	campaign_objective_progress = maxi(0, int(parsed.get("campaign_objective_progress", 0)))
+	frontier_contracts.load_state(parsed.get("frontier_contracts", {}))
 	if campaign_objective_index < CAMPAIGN_OBJECTIVES.size():
 		campaign_objective_progress = mini(campaign_objective_progress, int(CAMPAIGN_OBJECTIVES[campaign_objective_index].target))
 	else:
@@ -4271,6 +4279,25 @@ func _sell_selected() -> void:
 	status_label.text = "Sold %s. Refund: %d wood / %d stone / %d gold." % [base.title, refund_wood, refund_stone, refund_gold]
 	_update_ui()
 
+func _apply_frontier_order_event(event_id: String, amount: int = 1) -> void:
+	if frontier_contracts == null:
+		return
+	var result: Dictionary = frontier_contracts.register_event(event_id, amount)
+	if result.is_empty():
+		return
+	if bool(result.get("completed", false)):
+		var finished: Dictionary = result.get("order", {})
+		var rewards: Dictionary = finished.get("rewards", {})
+		var reward_text: Array[String] = []
+		for resource_id in ["wood", "stone", "gold", "food", "iron"]:
+			var reward_amount := int(rewards.get(resource_id, 0))
+			if reward_amount > 0:
+				resources[resource_id] = int(resources.get(resource_id, 0)) + reward_amount
+				reward_text.append("+%d %s" % [reward_amount, resource_id])
+		status_label.text = "Frontier order completed: %s. %s" % [str(finished.get("title", "Order")), ", ".join(reward_text)]
+	_update_ui()
+
+
 func _record_objective_progress(event_name: String, amount: int = 1) -> void:
 	if campaign_objective_index >= CAMPAIGN_OBJECTIVES.size() or amount <= 0:
 		return
@@ -4296,10 +4323,10 @@ func _update_ui() -> void:
 	if ui_label == null: return
 	if objective_label != null:
 		if campaign_objective_index >= CAMPAIGN_OBJECTIVES.size():
-			objective_label.text = "🏆 CHARTER COMPLETE"
+			objective_label.text = "🏆 CHARTER COMPLETE\n" + frontier_contracts.get_summary()
 		else:
 			var current_objective: Dictionary = CAMPAIGN_OBJECTIVES[campaign_objective_index]
-			objective_label.text = "📜 %d/%d  %s  %d/%d" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), campaign_objective_progress, int(current_objective.target)]
+			objective_label.text = "📜 %d/%d  %s  %d/%d\n%s" % [campaign_objective_index + 1, CAMPAIGN_OBJECTIVES.size(), str(current_objective.title), campaign_objective_progress, int(current_objective.target), frontier_contracts.get_summary()]
 	ui_label.text = "🪵  %d     🪨  %d     🪙  %d     🍖  %d     ⚙  %d     │     🏘  %d     ⚔  %d" % [resources.wood, resources.stone, resources.gold, resources.food, resources.iron, buildings.size(), soldiers.size()]
 	var resource_keys := ["wood", "stone", "gold", "food", "iron"]
 	for resource_index in range(min(resource_value_labels.size(), resource_keys.size())):
