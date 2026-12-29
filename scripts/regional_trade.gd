@@ -586,11 +586,28 @@ func load_state(data: Dictionary) -> void:
 	market_index = data.get("market_index", market_index).duplicate(true)
 	for resource_id in RESOURCE_IDS:
 		market_index[resource_id] = clampf(float(market_index.get(resource_id, BASE_PRICES[resource_id])), float(BASE_PRICES[resource_id])*0.45, float(BASE_PRICES[resource_id])*2.8)
-	market_history = data.get("market_history", []).duplicate(true)
-	active_contracts = data.get("active_contracts", []).duplicate(true)
-	completed_contracts = data.get("completed_contracts", []).duplicate(true)
-	failed_contracts = data.get("failed_contracts", []).duplicate(true)
-	caravans = data.get("caravans", []).duplicate(true)
+	# JSON.parse_string returns untyped Arrays. Restore each typed collection
+	# entry-by-entry so malformed or legacy save data cannot break typed assignment.
+	market_history.clear()
+	for item in data.get("market_history", []):
+		if item is Dictionary:
+			market_history.append(item.duplicate(true))
+	active_contracts.clear()
+	for item in data.get("active_contracts", []):
+		if item is Dictionary:
+			active_contracts.append(item.duplicate(true))
+	completed_contracts.clear()
+	for item in data.get("completed_contracts", []):
+		if item is Dictionary:
+			completed_contracts.append(item.duplicate(true))
+	failed_contracts.clear()
+	for item in data.get("failed_contracts", []):
+		if item is Dictionary:
+			failed_contracts.append(item.duplicate(true))
+	caravans.clear()
+	for item in data.get("caravans", []):
+		if item is Dictionary:
+			caravans.append(item.duplicate(true))
 	route_status = data.get("route_status", route_status).duplicate(true)
 	for route_name in ROUTE_NAMES:
 		if not route_status.has(route_name):
@@ -606,7 +623,10 @@ func load_state(data: Dictionary) -> void:
 	route_condition_timer = clampf(float(data.get("route_condition_timer", 0.0)), 0.0, 20.0)
 	caravan_sequence = maxi(0, int(data.get("caravan_sequence", 0)))
 	contract_sequence = maxi(0, int(data.get("contract_sequence", 0)))
-	ledger = data.get("ledger", []).duplicate(true)
+	ledger.clear()
+	for item in data.get("ledger", []):
+		if item is Dictionary:
+			ledger.append(item.duplicate(true))
 	daily_imports = data.get("daily_imports", {}).duplicate(true)
 	daily_exports = data.get("daily_exports", {}).duplicate(true)
 	daily_gold_delta = int(data.get("daily_gold_delta", 0))
