@@ -2769,6 +2769,7 @@ func _repair_gate() -> void:
 	_refresh_gate_visual()
 	status_label.text = "Main gate repaired to %d HP. Materials used: %d wood / %d stone." % [int(gate_hp), wood_cost, stone_cost]
 	_record_objective_progress("repair")
+	_apply_frontier_order_event("repair")
 	_update_ui()
 
 func _repair_wall() -> void:
@@ -2794,6 +2795,7 @@ func _repair_wall() -> void:
 	_set_wall_segment_hp(selected_y, repaired_hp)
 	status_label.text = "Wall segment %d repaired to %d / %d HP. Materials used: %d wood / %d stone." % [selected_y, int(repaired_hp), int(WALL_SEGMENT_MAX_HP), wood_cost, stone_cost]
 	_record_objective_progress("repair")
+	_apply_frontier_order_event("repair")
 	_update_ui()
 
 func _damage_core(amount: int) -> void:
@@ -3939,6 +3941,7 @@ func _upgrade_selected() -> void:
 	buildings[selected_index] = entry
 	status_label.text = "%s upgraded to level %d." % [BUILDINGS[entry.type].title, entry.level]
 	_record_objective_progress("upgrade")
+	_apply_frontier_order_event("upgrade")
 	_update_ui()
 
 func _produce_resources() -> void:
